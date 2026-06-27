@@ -1,0 +1,14 @@
+# HPE Jira AI Search Agent — Python dependencies
+# Install with: pip install -r requirements.txt
+
+flask>=3.0
+flask-cors>=4.0
+requests>=2.32
+python-dotenv>=1.0
+sentence-transformers>=2.7
+rank-bm25>=0.2.2
+numpy>=1.26
+pandas>=2.0
+openpyxl>=3.1          # required for .xlsx files
+xlrd>=2.0              # required for legacy .xls files
+scikit-learn>=1.4      # optional — used by some sentence-transformers internals

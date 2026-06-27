@@ -1,0 +1,1670 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Jira AI Search — v3</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=Syne:wght@500;600;700;800&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:        #080c10;
+  --bg2:       #0d1117;
+  --surface:   #111720;
+  --surface2:  #161e28;
+  --surface3:  #1c2736;
+  --border:    #1f2d3d;
+  --border2:   #253344;
+  --text:      #e2eaf4;
+  --muted:     #607080;
+  --muted2:    #8899aa;
+  --blue:      #4d9fff;
+  --blue2:     #1a4fff;
+  --cyan:      #22d3ee;
+  --green:     #34d58a;
+  --yellow:    #f5c842;
+  --red:       #ff5a6e;
+  --purple:    #a78bfa;
+  --orange:    #fb923c;
+  --glow-blue: 0 0 20px rgba(77,159,255,.15);
+  --ff-head:   'Syne', sans-serif;
+  --ff-mono:   'IBM Plex Mono', monospace;
+  --ff-body:   'Inter', sans-serif;
+  --radius:    10px;
+  --radius-lg: 16px;
+}
+
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{
+  font-family:var(--ff-body);
+  background:var(--bg);
+  color:var(--text);
+  min-height:100vh;
+  font-size:14px;
+  line-height:1.6;
+}
+
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-track{background:var(--bg)}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:4px}
+
+header{
+  background:var(--surface);
+  border-bottom:1px solid var(--border);
+  padding:0 28px;
+  height:54px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  position:sticky;top:0;z-index:200;
+  backdrop-filter:blur(12px);
+}
+.logo{
+  display:flex;align-items:center;gap:12px;
+  font-family:var(--ff-head);font-size:17px;font-weight:800;
+  color:var(--text);letter-spacing:-.3px;
+}
+.logo .dot{
+  width:28px;height:28px;border-radius:8px;
+  background:linear-gradient(135deg,var(--blue2),var(--cyan));
+  display:flex;align-items:center;justify-content:center;
+  font-size:15px;
+}
+.logo sup{
+  font-family:var(--ff-mono);font-size:9px;font-weight:600;
+  background:var(--surface3);border:1px solid var(--border2);
+  border-radius:4px;padding:1px 5px;color:var(--cyan);
+  margin-left:4px;letter-spacing:.5px;
+}
+.header-right{display:flex;align-items:center;gap:12px}
+.server-pill{
+  display:flex;align-items:center;gap:7px;
+  font-size:12px;color:var(--muted2);
+  background:var(--surface2);border:1px solid var(--border);
+  border-radius:20px;padding:5px 14px;
+  font-family:var(--ff-mono);
+}
+.server-pill .dot-status{
+  width:7px;height:7px;border-radius:50%;
+  background:var(--muted);transition:all .3s;
+}
+.server-pill .dot-status.on { background:var(--green); box-shadow:0 0 6px var(--green); }
+.server-pill .dot-status.off{ background:var(--red);   box-shadow:0 0 6px var(--red); }
+
+nav{
+  background:var(--surface);
+  border-bottom:1px solid var(--border);
+  padding:0 28px;
+  display:flex;gap:0;overflow-x:auto;
+}
+nav::-webkit-scrollbar{height:2px}
+.tab-btn{
+  background:none;border:none;
+  border-bottom:2px solid transparent;
+  color:var(--muted);
+  padding:13px 18px;
+  font-size:13px;font-weight:500;
+  cursor:pointer;transition:all .15s;
+  white-space:nowrap;
+  font-family:var(--ff-body);
+  display:flex;align-items:center;gap:7px;
+}
+.tab-btn:hover{color:var(--text)}
+.tab-btn.active{color:var(--blue);border-bottom-color:var(--blue)}
+.tab-btn .badge-count{
+  background:var(--surface3);border:1px solid var(--border2);
+  border-radius:10px;padding:1px 7px;
+  font-size:10px;font-family:var(--ff-mono);color:var(--muted2);
+}
+
+.tab-pane{display:none}
+.tab-pane.active{display:block}
+.main{max-width:1200px;margin:0 auto;padding:28px 24px}
+
+/* SEARCH */
+.search-top{
+  display:grid;
+  grid-template-columns:1fr 340px;
+  gap:16px;
+  margin-bottom:16px;
+}
+.search-card{
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:var(--radius-lg);
+  padding:20px;
+}
+.search-card label{
+  display:block;font-size:11px;font-weight:600;
+  text-transform:uppercase;letter-spacing:.8px;
+  color:var(--muted);margin-bottom:10px;
+}
+
+textarea,input[type=text],select{
+  width:100%;
+  background:var(--bg2);
+  border:1px solid var(--border);
+  border-radius:var(--radius);
+  color:var(--text);
+  font-family:var(--ff-body);
+  font-size:14px;
+  transition:border-color .2s;
+}
+textarea:focus,input[type=text]:focus,select:focus{
+  outline:none;border-color:var(--blue);
+  box-shadow:0 0 0 3px rgba(77,159,255,.08);
+}
+textarea::placeholder,input::placeholder{color:var(--muted)}
+textarea{padding:14px;resize:vertical;min-height:110px;line-height:1.55;}
+input[type=text]{padding:10px 14px}
+select{
+  padding:9px 12px;cursor:pointer;
+  appearance:none;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='%23607080'%3E%3Cpath d='M0 0l5 6 5-6z'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 12px center;padding-right:30px;
+}
+
+.query-actions{display:flex;gap:8px;margin-top:10px}
+
+.btn{
+  display:inline-flex;align-items:center;gap:7px;
+  border:none;border-radius:var(--radius);
+  font-size:13px;font-weight:600;
+  padding:10px 18px;cursor:pointer;
+  transition:all .2s;font-family:var(--ff-body);white-space:nowrap;
+}
+.btn-search{
+  background:linear-gradient(135deg,var(--blue2),var(--blue));
+  color:#fff;flex:1;justify-content:center;
+  box-shadow:0 2px 12px rgba(26,79,255,.3);
+}
+.btn-search:hover{box-shadow:0 4px 20px rgba(26,79,255,.45);transform:translateY(-1px)}
+.btn-search:disabled{background:var(--surface3);box-shadow:none;color:var(--muted);transform:none;cursor:not-allowed}
+.btn-ghost{background:var(--surface2);border:1px solid var(--border);color:var(--muted2);}
+.btn-ghost:hover{color:var(--text);border-color:var(--border2)}
+.btn-ghost.active-mode{border-color:var(--cyan);color:var(--cyan);background:rgba(34,211,238,.06)}
+
+.chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px;align-items:center}
+.chip-label{font-size:11px;color:var(--muted);flex-shrink:0}
+.chip{
+  background:var(--surface2);border:1px solid var(--border);
+  border-radius:20px;padding:4px 12px;font-size:11px;
+  color:var(--blue);cursor:pointer;transition:all .15s;
+}
+.chip:hover{background:rgba(77,159,255,.08);border-color:var(--blue)}
+
+.filter-panel{display:flex;flex-direction:column;gap:12px;}
+.filter-row{display:flex;flex-direction:column;gap:5px}
+.filter-row label{font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.7px;color:var(--muted);}
+
+.mode-toggles{display:flex;gap:6px}
+.mode-toggles .btn{padding:7px 12px;font-size:12px;flex:1;justify-content:center}
+
+.toggle-row{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:8px 12px;background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);
+}
+.toggle-row span{font-size:12px;color:var(--muted2)}
+.toggle{
+  width:34px;height:18px;border-radius:9px;
+  background:var(--surface3);border:1px solid var(--border2);
+  cursor:pointer;position:relative;transition:background .2s;
+}
+.toggle.on{background:var(--blue);border-color:var(--blue)}
+.toggle::after{
+  content:'';position:absolute;width:12px;height:12px;border-radius:50%;
+  background:#fff;top:2px;left:2px;transition:transform .2s;
+}
+.toggle.on::after{transform:translateX(16px)}
+
+.status-bar{
+  display:none;align-items:center;gap:10px;
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--radius);padding:11px 16px;
+  margin-bottom:16px;font-size:12px;color:var(--muted2);
+}
+.spin{
+  width:14px;height:14px;border-radius:50%;
+  border:2px solid var(--border2);border-top-color:var(--blue);
+  animation:spin .7s linear infinite;flex-shrink:0;
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+.result-meta-bar{
+  display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;
+}
+.result-count-label{font-size:12px;color:var(--muted2);font-family:var(--ff-mono)}
+.perf-badge{
+  font-size:11px;color:var(--muted);
+  background:var(--surface2);border:1px solid var(--border);
+  border-radius:6px;padding:3px 9px;font-family:var(--ff-mono);
+  display:flex;align-items:center;gap:8px;
+}
+.perf-badge .tag{color:var(--cyan)}
+
+#results{display:flex;flex-direction:column;gap:14px}
+
+.result-card{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--radius-lg);overflow:hidden;
+  animation:fadeup .25s ease both;
+}
+@keyframes fadeup{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+/* Coloured top stripe by priority */
+.card-stripe{height:3px;background:linear-gradient(90deg,var(--border2),transparent);}
+.card-stripe.high   {background:linear-gradient(90deg,var(--red),transparent)}
+.card-stripe.medium {background:linear-gradient(90deg,var(--yellow),transparent)}
+.card-stripe.low    {background:linear-gradient(90deg,var(--green),transparent)}
+
+.card-header{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:14px 18px;gap:12px;flex-wrap:wrap;
+}
+.card-header-left{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.match-num{
+  font-size:10px;color:var(--muted);font-family:var(--ff-mono);font-weight:600;
+  text-transform:uppercase;letter-spacing:.5px;
+}
+.ticket-id{
+  font-family:var(--ff-mono);font-size:12px;font-weight:600;color:var(--blue);
+  background:rgba(77,159,255,.08);border:1px solid rgba(77,159,255,.2);
+  border-radius:6px;padding:3px 10px;
+}
+.type-badge{
+  font-size:11px;color:var(--muted2);background:var(--surface2);
+  border:1px solid var(--border);border-radius:6px;padding:2px 9px;
+}
+
+/* ── SIMILARITY BADGE — label only, no percentage ── */
+.sim-badge{
+  font-size:11px;font-weight:600;padding:4px 14px;
+  border-radius:20px;white-space:nowrap;font-family:var(--ff-body);
+  letter-spacing:.1px;
+}
+.sim-high  {background:rgba(255,90,110,.10);color:var(--red);   border:1px solid rgba(255,90,110,.25)}
+.sim-med   {background:rgba(245,200,66,.10);color:var(--yellow); border:1px solid rgba(245,200,66,.25)}
+.sim-low   {background:rgba(52,213,138,.10);color:var(--green);  border:1px solid rgba(52,213,138,.25)}
+
+.card-summary{padding:4px 18px 14px;font-size:15px;font-weight:600;color:var(--text);line-height:1.4;}
+
+.card-pills{
+  display:flex;flex-wrap:wrap;gap:6px;
+  padding:10px 18px;border-top:1px solid var(--border);border-bottom:1px solid var(--border);
+}
+.pill{
+  display:flex;align-items:center;gap:5px;
+  background:var(--surface2);border:1px solid var(--border);
+  border-radius:6px;padding:4px 9px;font-size:11px;color:var(--muted2);
+}
+.pill strong{color:var(--text);font-weight:500}
+.pill.status-resolved strong{color:var(--green)}
+.pill.status-open strong{color:var(--blue)}
+.pill.priority-critical strong,.pill.priority-high strong{color:var(--red)}
+
+.card-body{
+  padding:14px 18px;display:grid;grid-template-columns:1fr 1fr;gap:10px;
+}
+.card-body .full{grid-column:1/-1}
+
+.field{display:flex;flex-direction:column;gap:4px}
+.field-lbl{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);}
+.field-val{
+  font-size:12px;color:#b0bec8;line-height:1.6;
+  background:var(--bg2);border:1px solid var(--border);
+  border-radius:7px;padding:9px 12px;white-space:pre-wrap;word-break:break-word;
+}
+.field.solution  .field-val{border-color:rgba(52,213,138,.2);background:rgba(52,213,138,.04);}
+.field.workaround .field-val{border-color:rgba(245,200,66,.2);background:rgba(245,200,66,.04);}
+
+.card-footer{
+  display:flex;align-items:center;justify-content:flex-end;gap:8px;
+  padding:10px 18px;border-top:1px solid var(--border);
+}
+.fb-btn{
+  background:none;border:1px solid var(--border);border-radius:6px;
+  padding:4px 10px;font-size:11px;color:var(--muted);cursor:pointer;transition:all .15s;
+}
+.fb-btn:hover{color:var(--text);border-color:var(--border2)}
+.fb-btn.pos:hover{color:var(--green);border-color:var(--green)}
+.fb-btn.neg:hover{color:var(--red);border-color:var(--red)}
+.fb-btn.active{opacity:.5;cursor:default}
+
+.empty-state,.error-state{text-align:center;padding:70px 20px;color:var(--muted);}
+.empty-state .eicon,.error-state .eicon{font-size:40px;margin-bottom:14px;opacity:.6}
+.error-state{color:var(--red)}
+
+/* DASHBOARD */
+.dash-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:22px;}
+.dash-title{font-family:var(--ff-head);font-size:20px;font-weight:700}
+.dash-subtitle{font-size:12px;color:var(--muted);margin-top:3px}
+
+.kpi-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:14px;margin-bottom:22px;}
+.kpi{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--radius-lg);padding:18px 18px 16px;
+  position:relative;overflow:hidden;transition:border-color .2s;
+}
+.kpi:hover{border-color:var(--border2)}
+.kpi::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:var(--accent,var(--blue));}
+.kpi-icon{font-size:22px;margin-bottom:10px;display:block}
+.kpi-num{font-family:var(--ff-head);font-size:28px;font-weight:800;line-height:1;color:var(--text);margin-bottom:6px;}
+.kpi-label{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
+
+.chart-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:22px;}
+.chart-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:20px;}
+.chart-card.full{grid-column:1/-1}
+.chart-title{font-family:var(--ff-head);font-size:13px;font-weight:700;color:var(--text);margin-bottom:16px;display:flex;align-items:center;justify-content:space-between;}
+.chart-subtitle{font-size:11px;color:var(--muted);font-family:var(--ff-body);font-weight:400}
+
+.bar-list{display:flex;flex-direction:column;gap:9px}
+.bar-row{display:flex;flex-direction:column;gap:4px}
+.bar-hdr{display:flex;justify-content:space-between;align-items:baseline}
+.bar-name{font-size:12px;color:var(--muted2)}
+.bar-val{font-size:12px;color:var(--text);font-family:var(--ff-mono);font-weight:600}
+.bar-track{background:var(--surface3);border-radius:4px;height:5px;overflow:hidden}
+.bar-fill{height:5px;border-radius:4px;transition:width .8s cubic-bezier(.4,0,.2,1)}
+
+/* DEDUP */
+.dedup-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:20px;}
+.dedup-kpi{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:16px;text-align:center;}
+.dedup-kpi .num{font-family:var(--ff-head);font-size:24px;font-weight:800;color:var(--purple);margin-bottom:5px;}
+.dedup-kpi .lbl{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
+
+.filter-bar{display:flex;gap:10px;align-items:center;margin-bottom:16px;flex-wrap:wrap;}
+.filter-bar label{font-size:11px;color:var(--muted)}
+
+.cluster-list{display:flex;flex-direction:column;gap:12px}
+.cluster-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);overflow:hidden;animation:fadeup .2s ease;}
+.cluster-hdr{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;cursor:pointer;border-bottom:1px solid transparent;transition:background .15s;}
+.cluster-hdr:hover{background:var(--surface2)}
+.cluster-hdr.open{border-bottom-color:var(--border)}
+.cluster-size{font-family:var(--ff-mono);font-size:11px;font-weight:600;background:rgba(167,139,250,.1);border:1px solid rgba(167,139,250,.25);color:var(--purple);border-radius:6px;padding:2px 9px;}
+.cluster-preview{font-size:12px;color:var(--muted2);flex:1;margin:0 12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cluster-body{display:none;padding:12px 16px}
+.cluster-body.open{display:block}
+.cluster-ticket{display:flex;align-items:center;gap:10px;padding:8px 10px;margin-bottom:6px;background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);font-size:12px;}
+.cluster-ticket:last-child{margin-bottom:0}
+.ct-key{font-family:var(--ff-mono);font-weight:600;color:var(--blue);flex-shrink:0;min-width:90px;}
+.ct-sum{flex:1;color:var(--muted2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ct-status{font-size:10px;padding:2px 7px;border-radius:5px;flex-shrink:0;font-family:var(--ff-mono);}
+.ct-status.resolved{background:rgba(52,213,138,.1);color:var(--green)}
+.ct-status.open{background:rgba(77,159,255,.1);color:var(--blue)}
+.ct-status.other{background:var(--surface3);color:var(--muted2)}
+
+.pagination{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:20px;}
+.page-btn{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:7px 14px;font-size:12px;color:var(--muted2);cursor:pointer;transition:all .15s;}
+.page-btn:hover:not(:disabled){color:var(--text);border-color:var(--border2)}
+.page-btn:disabled{opacity:.3;cursor:default}
+.page-info{font-size:12px;color:var(--muted);font-family:var(--ff-mono)}
+
+/* ANALYTICS */
+.analytics-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px;}
+.analytics-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:20px;}
+.analytics-card.full{grid-column:1/-1}
+.analytics-title{font-family:var(--ff-head);font-size:13px;font-weight:700;margin-bottom:14px;}
+.query-row{display:flex;align-items:center;justify-content:space-between;padding:8px 10px;margin-bottom:5px;background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);font-size:12px;}
+.query-row:last-child{margin-bottom:0}
+.query-text{color:var(--text);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.query-cnt{font-family:var(--ff-mono);font-size:11px;color:var(--cyan);flex-shrink:0;margin-left:10px;}
+.recent-row{display:grid;grid-template-columns:160px 1fr 60px 70px 70px;gap:8px;align-items:center;padding:7px 10px;margin-bottom:4px;background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);font-size:11px;}
+.recent-row:last-child{margin-bottom:0}
+.recent-row .ts{color:var(--muted);font-family:var(--ff-mono)}
+.recent-row .q{color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.recent-row .res,.recent-row .lat{font-family:var(--ff-mono);text-align:right;}
+.recent-row .res{color:var(--green)}
+.mode-tag{font-size:10px;padding:2px 6px;border-radius:4px;font-family:var(--ff-mono);text-align:center;}
+.mode-tag.hybrid{background:rgba(77,159,255,.1);color:var(--blue)}
+.mode-tag.semantic{background:rgba(167,139,250,.1);color:var(--purple)}
+.mode-tag.keyword{background:rgba(245,200,66,.1);color:var(--yellow)}
+.zero-q-row{padding:7px 10px;margin-bottom:4px;background:rgba(255,90,110,.04);border:1px solid rgba(255,90,110,.15);border-radius:var(--radius);font-size:12px;color:var(--muted2);}
+
+/* INGEST */
+.ingest-layout{display:grid;grid-template-columns:1fr 360px;gap:20px;align-items:start;}
+.ingest-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:24px;}
+.ingest-card h2{font-family:var(--ff-head);font-size:18px;font-weight:700;margin-bottom:6px;}
+.ingest-card p{font-size:13px;color:var(--muted2);line-height:1.6;margin-bottom:20px}
+
+.form-grp{margin-bottom:16px}
+.form-grp>label{display:block;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.7px;color:var(--muted);margin-bottom:7px;}
+.drop-zone{border:2px dashed var(--border2);border-radius:var(--radius-lg);padding:36px 24px;text-align:center;cursor:pointer;transition:all .2s;background:var(--bg2);position:relative;}
+.drop-zone:hover,.drop-zone.dragover{border-color:var(--blue);background:rgba(77,159,255,.04);}
+.drop-zone input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;}
+.drop-icon{font-size:32px;margin-bottom:10px}
+.drop-main{font-size:13px;color:var(--muted2)}
+.drop-sub{font-size:11px;color:var(--muted);margin-top:4px}
+.drop-zone.has-file .drop-main{color:var(--green)}
+
+.divider-or{text-align:center;color:var(--muted);font-size:11px;margin:14px 0;position:relative;}
+.divider-or::before,.divider-or::after{content:'';position:absolute;top:50%;width:42%;height:1px;background:var(--border);}
+.divider-or::before{left:0}.divider-or::after{right:0}
+
+.mode-group{display:flex;gap:8px}
+.mode-opt{flex:1;display:flex;flex-direction:column;align-items:center;gap:5px;padding:12px 8px;background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);cursor:pointer;transition:all .2s;text-align:center;}
+.mode-opt:hover{border-color:var(--border2)}
+.mode-opt.selected{border-color:var(--blue);background:rgba(77,159,255,.06)}
+.mode-opt .mode-icon{font-size:20px}
+.mode-opt .mode-name{font-size:12px;font-weight:600;color:var(--text)}
+.mode-opt .mode-desc{font-size:10px;color:var(--muted)}
+
+.btn-ingest{width:100%;padding:13px;background:linear-gradient(135deg,#6e40c9,var(--purple));border:none;border-radius:var(--radius);color:#fff;font-size:14px;font-weight:700;cursor:pointer;transition:all .2s;font-family:var(--ff-head);letter-spacing:.3px;}
+.btn-ingest:hover{box-shadow:0 4px 20px rgba(110,64,201,.35);transform:translateY(-1px)}
+.btn-ingest:disabled{background:var(--surface3);box-shadow:none;transform:none;color:var(--muted);cursor:not-allowed}
+
+.prog-section{margin-top:20px;display:none}
+.prog-header{display:flex;justify-content:space-between;font-size:12px;margin-bottom:7px;}
+.prog-msg{color:var(--muted2)}
+.prog-pct{color:var(--text);font-family:var(--ff-mono);font-weight:600}
+.prog-track{background:var(--surface3);border-radius:6px;height:8px;overflow:hidden}
+.prog-fill{height:8px;border-radius:6px;background:linear-gradient(90deg,#6e40c9,var(--purple),var(--cyan));transition:width .4s ease;background-size:200% 100%;animation:shimmer 2s linear infinite;}
+@keyframes shimmer{to{background-position:200% 0}}
+.prog-phase{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap;}
+.phase-pip{font-size:10px;padding:3px 9px;border-radius:5px;font-family:var(--ff-mono);}
+.phase-pip.done{background:rgba(52,213,138,.1);color:var(--green)}
+.phase-pip.active{background:rgba(77,159,255,.1);color:var(--blue)}
+.phase-pip.pending{background:var(--surface3);color:var(--muted)}
+.phase-pip.error{background:rgba(255,90,110,.1);color:var(--red)}
+
+.ingest-info{display:flex;flex-direction:column;gap:12px;}
+.info-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:16px;}
+.info-card h4{font-size:12px;font-weight:600;color:var(--muted2);margin-bottom:10px;text-transform:uppercase;letter-spacing:.5px;}
+.info-item{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border);font-size:12px;}
+.info-item:last-child{border-bottom:none}
+.info-item .k{color:var(--muted)}
+.info-item .v{color:var(--text);font-family:var(--ff-mono);font-weight:600}
+.info-item .v.ok{color:var(--green)}
+.info-item .v.warn{color:var(--yellow)}
+.info-item .v.off{color:var(--muted)}
+
+.req-list{display:flex;flex-direction:column;gap:6px}
+.req-item{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted2);}
+.req-item::before{content:'';width:6px;height:6px;border-radius:50%;background:var(--border2);flex-shrink:0;}
+.req-item.ok::before{background:var(--green)}
+
+/* CHAT */
+.chat-layout{display:grid;grid-template-columns:300px 1fr;gap:16px;align-items:start}
+.chat-side,.chat-main-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg)}
+.chat-side{padding:14px}
+.chat-main-card{display:flex;flex-direction:column;min-height:580px;overflow:hidden}
+
+.chat-title{font-family:var(--ff-head);font-size:16px;font-weight:700;margin-bottom:6px}
+.chat-sub{font-size:12px;color:var(--muted2);margin-bottom:12px}
+.chat-opt{margin-bottom:10px}
+.chat-opt label{font-size:11px;color:var(--muted);display:block;margin-bottom:6px}
+.chat-opt input[type="text"]{font-size:12px}
+
+.chat-toggle-row{display:flex;align-items:center;justify-content:space-between;margin-top:8px;padding:8px 10px;background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius)}
+.chat-toggle-row span{font-size:12px;color:var(--muted2)}
+
+.chat-topbar{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid var(--border)}
+.chat-status{font-size:12px;color:var(--muted2)}
+.chat-status .on{color:var(--green)}
+.chat-status .off{color:var(--red)}
+
+.chat-messages{flex:1;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:12px;background:linear-gradient(180deg,var(--surface),var(--bg2))}
+.msg{max-width:85%;padding:10px 12px;border-radius:10px;border:1px solid var(--border);white-space:pre-wrap;word-break:break-word;font-size:13px;line-height:1.5}
+.msg.user{align-self:flex-end;background:rgba(77,159,255,.12);border-color:rgba(77,159,255,.3)}
+.msg.bot{align-self:flex-start;background:var(--surface2)}
+.msg.meta{align-self:center;background:transparent;border:1px dashed var(--border2);font-size:11px;color:var(--muted2)}
+
+.chat-input{border-top:1px solid var(--border);padding:12px;display:grid;grid-template-columns:1fr auto;gap:8px;background:var(--surface)}
+.chat-input textarea{min-height:70px;max-height:160px;resize:vertical}
+
+@media (max-width:980px){
+  .chat-layout{grid-template-columns:1fr}
+  .chat-main-card{min-height:500px}
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="dot">🤖</div>
+    Jira AI Search<sup>v3</sup>
+  </div>
+  <div class="header-right">
+    <div class="server-pill">
+      <div class="dot-status" id="srvDot"></div>
+      <span id="srvTxt">checking...</span>
+    </div>
+  </div>
+</header>
+
+<nav>
+  <button class="tab-btn active" onclick="switchTab('search',this)">🔍 Search</button>
+  <button class="tab-btn" onclick="switchTab('dashboard',this)">📊 Dashboard</button>
+  <button class="tab-btn" onclick="switchTab('dedup',this)">🧩 Duplicates <span class="badge-count" id="dedupBadge">—</span></button>
+  <button class="tab-btn" onclick="switchTab('analytics',this)">📈 Analytics</button>
+  <button class="tab-btn" onclick="switchTab('ingest',this)">📥 Ingest</button>
+  <button class="tab-btn" onclick="switchTab('chat',this)">💬 Chat Agent</button>
+</nav>
+
+<!-- SEARCH TAB -->
+<div id="tab-search" class="tab-pane active">
+<div class="main">
+  <div class="search-top">
+    <div class="search-card">
+      <label>Describe your issue</label>
+      <textarea id="queryInput"
+        placeholder="e.g. NullPointerException in UserService after deploying v2.3&#10;e.g. Payment gateway timeout on high-load checkout&#10;e.g. Login page blank after password reset"></textarea>
+      <div class="chips">
+        <span class="chip-label">Try:</span>
+        <div class="chip" onclick="useExample('Login page not loading after password reset')">Login broken</div>
+        <div class="chip" onclick="useExample('Payment gateway timeout during checkout')">Payment timeout</div>
+        <div class="chip" onclick="useExample('NullPointerException in production service')">NPE in prod</div>
+        <div class="chip" onclick="useExample('Dashboard charts not rendering correctly')">Charts broken</div>
+        <div class="chip" onclick="useExample('API 500 error on large file upload')">500 on upload</div>
+        <div class="chip" onclick="useExample('Database connection pool exhausted under load')">DB pool issue</div>
+      </div>
+      <div class="query-actions">
+        <select id="topK" style="width:auto;flex-shrink:0">
+          <option value="3">Top 3</option>
+          <option value="5" selected>Top 5</option>
+          <option value="10">Top 10</option>
+          <option value="20">Top 20</option>
+        </select>
+        <button class="btn btn-search" id="searchBtn" onclick="doSearch()">🔍 Search</button>
+      </div>
+    </div>
+
+    <div class="search-card filter-panel">
+      <label>Search Mode</label>
+      <div class="mode-toggles">
+        <button class="btn btn-ghost active-mode" id="modeHybrid"  onclick="setMode('hybrid')">⚡ Hybrid</button>
+        <button class="btn btn-ghost" id="modeSemantic" onclick="setMode('semantic')">🧠 Semantic</button>
+        <button class="btn btn-ghost" id="modeKeyword"  onclick="setMode('keyword')">🔤 Keyword</button>
+      </div>
+
+      <label style="margin-top:12px">Options</label>
+      <div class="toggle-row">
+        <span>🎯 Cross-encoder re-rank</span>
+        <div class="toggle on" id="togRerank" onclick="toggleOpt(this)"></div>
+      </div>
+      <div class="toggle-row">
+        <span>🔮 HyDE query expansion</span>
+        <div class="toggle" id="togHyde" onclick="toggleOpt(this)"></div>
+      </div>
+
+      <label style="margin-top:12px">Filter by Project</label>
+      <select id="fProject" onchange="applyFilter()">
+        <option value="">All projects</option>
+      </select>
+
+      <label style="margin-top:10px">Filter by Status</label>
+      <select id="fStatus" onchange="applyFilter()">
+        <option value="">All statuses</option>
+      </select>
+
+      <label style="margin-top:10px">Filter by Priority</label>
+      <select id="fPriority" onchange="applyFilter()">
+        <option value="">All priorities</option>
+      </select>
+
+      <label style="margin-top:10px">Filter by Type</label>
+      <select id="fType" onchange="applyFilter()">
+        <option value="">All types</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="status-bar" id="statusBar">
+    <div class="spin"></div>
+    <span id="statusTxt">Searching...</span>
+  </div>
+
+  <div class="result-meta-bar" id="metaBar" style="display:none">
+    <span class="result-count-label" id="resultCountLbl"></span>
+    <div class="perf-badge" id="perfBadge"></div>
+  </div>
+
+  <div id="results"></div>
+</div>
+</div>
+
+<!-- DASHBOARD TAB -->
+<div id="tab-dashboard" class="tab-pane">
+<div class="main">
+  <div class="dash-header">
+    <div>
+      <div class="dash-title">Ticket Database Overview</div>
+      <div class="dash-subtitle">Real-time stats from indexed Jira tickets</div>
+    </div>
+    <button class="btn btn-ghost" onclick="loadDashboard()">↻ Refresh</button>
+  </div>
+  <div class="kpi-grid" id="kpiGrid"></div>
+  <div class="chart-grid" id="chartGrid"></div>
+</div>
+</div>
+
+<!-- DEDUP TAB -->
+<div id="tab-dedup" class="tab-pane">
+<div class="main">
+  <div class="dash-header">
+    <div>
+      <div class="dash-title">🧩 Duplicate Cluster Explorer</div>
+      <div class="dash-subtitle">Auto-detected groups of near-identical tickets (cosine similarity ≥ 0.88)</div>
+    </div>
+    <button class="btn btn-ghost" onclick="loadClusters()">↻ Refresh</button>
+  </div>
+  <div class="dedup-stats" id="dedupStats"></div>
+  <div class="filter-bar">
+    <label>Min group size:</label>
+    <input type="number" id="minSize" value="2" min="2" max="20"
+      style="width:70px" onchange="loadClusters()">
+  </div>
+  <div class="cluster-list" id="clusterList"></div>
+  <div class="pagination" id="pagination"></div>
+</div>
+</div>
+
+<!-- ANALYTICS TAB -->
+<div id="tab-analytics" class="tab-pane">
+<div class="main">
+  <div class="dash-header">
+    <div>
+      <div class="dash-title">📈 Search Analytics</div>
+      <div class="dash-subtitle">Query patterns, performance, and zero-result detection</div>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center">
+      <select id="analyticsDays" onchange="loadAnalytics()" style="width:auto">
+        <option value="7">Last 7 days</option>
+        <option value="30">Last 30 days</option>
+        <option value="90">Last 90 days</option>
+      </select>
+      <button class="btn btn-ghost" onclick="loadAnalytics()">↻ Refresh</button>
+    </div>
+  </div>
+  <div class="analytics-grid" id="analyticsGrid"></div>
+</div>
+</div>
+
+<!-- INGEST TAB -->
+<div id="tab-ingest" class="tab-pane">
+<div class="main">
+  <div class="ingest-layout">
+    <div class="ingest-card">
+      <h2>📥 Ingest Jira Data</h2>
+      <p>Upload a Jira CSV export or point to an existing file on the server. Builds BM25 keyword index, IVF-PQ FAISS embeddings, and duplicate clusters automatically.</p>
+
+      <div class="form-grp">
+        <label>Upload CSV file</label>
+        <div class="drop-zone" id="dropZone">
+          <input type="file" id="fileInput" accept=".csv" onchange="onFileSelect(event)">
+          <div class="drop-icon">📄</div>
+          <div class="drop-main" id="dropMain">Drag & drop CSV here, or click to browse</div>
+          <div class="drop-sub">Jira export format · .csv only</div>
+        </div>
+      </div>
+
+      <div class="divider-or">or use server path</div>
+
+      <div class="form-grp">
+        <label>Server CSV path</label>
+        <input type="text" id="csvPath" value="data/jira_tickets.csv" placeholder="data/jira_tickets.csv">
+      </div>
+
+      <div class="form-grp">
+        <label>Ingest mode</label>
+        <div class="mode-group" id="ingestModeGroup">
+          <div class="mode-opt selected" onclick="selectMode('full',this)">
+            <span class="mode-icon">🔄</span>
+            <span class="mode-name">Full Rebuild</span>
+            <span class="mode-desc">Replace everything</span>
+          </div>
+          <div class="mode-opt" onclick="selectMode('delta',this)">
+            <span class="mode-icon">⚡</span>
+            <span class="mode-name">Delta Update</span>
+            <span class="mode-desc">Add new tickets only</span>
+          </div>
+        </div>
+      </div>
+
+      <button class="btn-ingest" id="ingestBtn" onclick="startIngest()">⚡ Start Ingest</button>
+
+      <div class="prog-section" id="progSection">
+        <div class="prog-header">
+          <span class="prog-msg" id="progMsg">Initializing...</span>
+          <span class="prog-pct" id="progPct">0%</span>
+        </div>
+        <div class="prog-track"><div class="prog-fill" id="progFill" style="width:0%"></div></div>
+        <div class="prog-phase" id="progPhase"></div>
+      </div>
+    </div>
+
+    <div class="ingest-info">
+      <div class="info-card">
+        <h4>🔧 System Status</h4>
+        <div id="sysStatus"><div class="info-item"><span class="k">Loading...</span></div></div>
+      </div>
+      <div class="info-card">
+        <h4>📦 Requirements</h4>
+        <div class="req-list" id="reqList">
+          <div class="req-item">sentence-transformers</div>
+          <div class="req-item">faiss-cpu (or faiss-gpu)</div>
+          <div class="req-item">rank-bm25</div>
+          <div class="req-item">flask + flask-cors</div>
+          <div class="req-item">pandas, numpy</div>
+          <div class="req-item">scikit-learn</div>
+        </div>
+      </div>
+      <div class="info-card">
+        <h4>💡 Techniques Active</h4>
+        <div id="techList">
+          <div class="info-item"><span class="k">Hybrid BM25 + FAISS</span><span class="v ok">RRF merge</span></div>
+          <div class="info-item"><span class="k">Cross-encoder re-rank</span><span class="v" id="tRerank">—</span></div>
+          <div class="info-item"><span class="k">HyDE expansion</span><span class="v ok">on-demand</span></div>
+          <div class="info-item"><span class="k">IVF-PQ index</span><span class="v ok">nprobe=64</span></div>
+          <div class="info-item"><span class="k">Delta indexing</span><span class="v ok">enabled</span></div>
+          <div class="info-item"><span class="k">Dedup clustering</span><span class="v ok">Union-Find</span></div>
+          <div class="info-item"><span class="k">Analytics DB</span><span class="v ok">SQLite</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- CHAT TAB -->
+<div id="tab-chat" class="tab-pane">
+<div class="main">
+  <div class="chat-layout">
+    <div class="chat-side">
+      <div class="chat-title">Copilot Jira Agent</div>
+      <div class="chat-sub">Intent-based Jira search + model response</div>
+
+      <div class="chat-opt">
+        <label>Session ID</label>
+        <input type="text" id="chatSessionId" readonly>
+      </div>
+
+      <div class="chat-opt">
+        <label>Chat endpoint model</label>
+        <input type="text" id="chatModelLabel" value="openai/gpt-4.1-mini" readonly>
+      </div>
+
+      <div class="chat-toggle-row">
+        <span>Use streaming</span>
+        <div class="toggle on" id="togChatStream" onclick="toggleOpt(this)"></div>
+      </div>
+
+      <div class="chat-toggle-row">
+        <span>Force Jira search</span>
+        <div class="toggle" id="togForceJira" onclick="toggleOpt(this)"></div>
+      </div>
+
+      <div class="query-actions" style="margin-top:12px">
+        <button class="btn btn-ghost" onclick="newChatSession()">New Session</button>
+        <button class="btn btn-ghost" onclick="clearChatSession()">Clear</button>
+      </div>
+    </div>
+
+    <div class="chat-main-card">
+      <div class="chat-topbar">
+        <div class="chat-status" id="chatStatus">Agent: <span class="off">not ready</span></div>
+        <div class="chat-status" id="chatJiraHint">Jira: intent-based</div>
+      </div>
+      <div class="chat-messages" id="chatMessages">
+        <div class="msg meta">Ask about errors, CVEs, firmware codes, or known issues.</div>
+      </div>
+      <div class="chat-input">
+        <textarea id="chatInput" placeholder="Type your issue here. Ctrl+Enter to send..."></textarea>
+        <button class="btn btn-search" id="chatSendBtn" onclick="sendChat()">Send</button>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+
+<script>
+const API = "http://localhost:5000";
+let searchMode   = "hybrid";
+let ingestMode   = "full";
+let selectedFile = null;
+let clusterPage  = 1;
+let lastSearch   = {};
+let pollTimer    = null;
+let chatSessionId = "";
+
+const PHASES = ["load","bm25","embed","index","cluster","done"];
+
+/* ── Tabs ── */
+function switchTab(name, el) {
+  document.querySelectorAll(".tab-pane").forEach(p => p.classList.remove("active"));
+  document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+  document.getElementById(`tab-${name}`).classList.add("active");
+  el.classList.add("active");
+  if (name==="dashboard") loadDashboard();
+  if (name==="dedup")     loadClusters();
+  if (name==="analytics") loadAnalytics();
+  if (name==="ingest")    refreshSystemStatus();
+  if (name==="chat")      initChatTab();
+}
+
+/* ── Server health ── */
+async function checkServer() {
+  const dot = document.getElementById("srvDot");
+  const txt = document.getElementById("srvTxt");
+  try {
+    const r = await fetch(`${API}/health`, {signal: AbortSignal.timeout(3000)});
+    const d = await r.json();
+    if (r.ok && d.ready) {
+      dot.className = "dot-status on";
+      txt.textContent = `online · ${(d.total_tickets||0).toLocaleString()} tickets`;
+    } else {
+      dot.className = "dot-status off";
+      txt.textContent = "online · no index";
+    }
+  } catch {
+    dot.className = "dot-status off";
+    txt.textContent = "offline";
+  }
+}
+checkServer();
+setInterval(checkServer, 30000);
+
+/* ── Filter options ── */
+async function loadFilterOptions() {
+  try {
+    const r = await fetch(`${API}/filters/options`);
+    if (!r.ok) return;
+    const d = await r.json();
+    function fill(id, items) {
+      const el = document.getElementById(id);
+      const cur = el.value;
+      const first = el.options[0];
+      el.innerHTML = "";
+      el.appendChild(first);
+      items.forEach(v => {
+        const o = new Option(v,v);
+        if (v===cur) o.selected = true;
+        el.appendChild(o);
+      });
+    }
+    fill("fProject",  d.projects    || []);
+    fill("fStatus",   d.statuses    || []);
+    fill("fPriority", d.priorities  || []);
+    fill("fType",     d.issue_types || []);
+  } catch {}
+}
+loadFilterOptions();
+setInterval(loadFilterOptions, 60000);
+
+function setMode(m) {
+  searchMode = m;
+  ["Hybrid","Semantic","Keyword"].forEach(n => {
+    document.getElementById(`mode${n}`).classList.toggle("active-mode", n.toLowerCase()===m);
+  });
+}
+function toggleOpt(el) { el.classList.toggle("on"); }
+function applyFilter() {}
+
+/* ── Search ── */
+function useExample(t) {
+  document.getElementById("queryInput").value = t;
+  document.getElementById("queryInput").focus();
+}
+document.getElementById("queryInput").addEventListener("keydown", e => {
+  if (e.key==="Enter" && e.ctrlKey) doSearch();
+});
+
+async function doSearch() {
+  const query = document.getElementById("queryInput").value.trim();
+  const topK  = parseInt(document.getElementById("topK").value);
+  const btn   = document.getElementById("searchBtn");
+  const bar   = document.getElementById("statusBar");
+  const meta  = document.getElementById("metaBar");
+
+  if (!query) {
+    document.getElementById("results").innerHTML =
+      `<div class="empty-state"><div class="eicon">💬</div><p>Enter an issue description above.</p></div>`;
+    return;
+  }
+
+  const filters = {};
+  const fp  = document.getElementById("fProject").value;
+  const fs  = document.getElementById("fStatus").value;
+  const fpr = document.getElementById("fPriority").value;
+  const ft  = document.getElementById("fType").value;
+  if (fp)  filters.project_key = [fp];
+  if (fs)  filters.status      = [fs];
+  if (fpr) filters.priority    = [fpr];
+  if (ft)  filters.issue_type  = [ft];
+
+  const rerank = document.getElementById("togRerank").classList.contains("on");
+  const hyde   = document.getElementById("togHyde").classList.contains("on");
+
+  btn.disabled = true;
+  btn.innerHTML = `<div class="spin" style="width:12px;height:12px;margin-right:4px"></div> Searching...`;
+  bar.style.display = "flex";
+  document.getElementById("statusTxt").textContent =
+    `${searchMode.toUpperCase()} search${rerank?" + re-rank":""}${hyde?" + HyDE":""}...`;
+  document.getElementById("results").innerHTML = "";
+  meta.style.display = "none";
+
+  lastSearch = {query, topK, filters, mode: searchMode, rerank, hyde};
+
+  try {
+    const resp = await fetch(`${API}/search`, {
+      method: "POST",
+      headers: {"Content-Type":"application/json"},
+      body: JSON.stringify({query, top_k:topK, filters, mode:searchMode, rerank, hyde})
+    });
+    if (!resp.ok) {
+      const e = await resp.json().catch(()=>({}));
+      throw new Error(e.error || `HTTP ${resp.status}`);
+    }
+    const data = await resp.json();
+    bar.style.display = "none";
+    renderResults(data);
+    renderMetaBar(data);
+    meta.style.display = "flex";
+  } catch (err) {
+    bar.style.display = "none";
+    document.getElementById("results").innerHTML =
+      `<div class="error-state">
+        <div class="eicon">⚠️</div>
+        <p><strong>Search failed</strong></p>
+        <p style="font-size:12px;margin-top:8px">${esc(err.message)}</p>
+        <p style="font-size:11px;margin-top:6px;color:var(--muted)">
+          Make sure <code>python server.py</code> is running.</p>
+      </div>`;
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = "🔍 Search";
+  }
+}
+
+function renderMetaBar(data) {
+  const lbl  = document.getElementById("resultCountLbl");
+  const perf = document.getElementById("perfBadge");
+  const f = Number(data.total_matches ?? (Array.isArray(data.results) ? data.results.length : 0));
+  const r = Number(data.requested ?? f);
+  lbl.textContent = f < r
+    ? `Showing ${f} similar ticket${f!==1?'s':''} (requested ${r})`
+    : `${f} similar ticket${f!==1?'s':''} found`;
+  lbl.style.color = f < r ? "var(--yellow)" : "var(--green)";
+
+  const tags = [
+    `<span class="tag">${data.mode||'hybrid'}</span>`,
+    data.reranked        ? `<span class="tag" style="color:var(--purple)">re-ranked</span>` : "",
+    data.hyde            ? `<span class="tag" style="color:var(--orange)">HyDE</span>`      : "",
+    data.filters_applied ? `<span class="tag" style="color:var(--yellow)">filtered</span>`  : "",
+    `${Number(data.latency_ms ?? 0).toFixed(1)}ms`,
+  ].filter(Boolean).join(" · ");
+  perf.innerHTML = tags;
+}
+
+function renderResults(data) {
+  const c = document.getElementById("results");
+  const results = Array.isArray(data.results)
+    ? data.results
+    : Array.isArray(data.tickets)
+      ? data.tickets
+      : Array.isArray(data.matches)
+        ? data.matches
+        : [];
+  const query = data.query || document.getElementById("queryInput").value.trim();
+
+  if ((!results || results.length === 0) && data.formatted_summary) {
+    c.innerHTML = `<div class="result-card">
+      <div class="card-stripe medium"></div>
+      <div class="card-header">
+        <div class="card-header-left">
+          <span class="ticket-id">Summary</span>
+          <span class="type-badge">formatted</span>
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="field full">
+          <div class="field-lbl">Search Output</div>
+          <div class="field-val">${esc(data.formatted_summary)}</div>
+        </div>
+      </div>
+    </div>`;
+    return;
+  }
+
+  if (!results || results.length === 0) {
+    c.innerHTML = `<div class="empty-state"><div class="eicon">🔍</div>
+      <p>No similar tickets found for "<strong>${esc(query)}</strong>"</p>
+      <p style="font-size:12px;margin-top:8px;color:var(--muted)">
+        Try using Hybrid mode, removing filters, or rephrasing the query.</p>
+    </div>`;
+    return;
+  }
+  c.innerHTML = results.map((r,i) => buildCard(r, i)).join("");
+}
+
+/* ════════════════════════════════════════════════════
+   buildCard — no similarity percentage displayed.
+   Top stripe and badge use priority, not score.
+   Badge shows a human-readable relation label only.
+════════════════════════════════════════════════════ */
+function buildCard(r, i) {
+  const txt = (v, d = "") => (v == null ? d : String(v));
+
+  // Stripe / badge colour driven by PRIORITY, not score
+  const pri = txt(r.priority).toLowerCase();
+  const stripeCls = pri.includes("critical") || pri.includes("high") ? "high"
+                  : pri.includes("medium") || pri.includes("normal") ? "medium"
+                  : "low";
+
+  // Human-readable relation badge — no number
+  const isDup = !!r.is_duplicate;
+  let badgeCls, badgeIcon, badgeText;
+  if (isDup) {
+    badgeCls  = "sim-high";
+    badgeIcon = "🔴";
+    badgeText = "Likely Duplicate";
+  } else if (i === 0) {
+    badgeCls  = "sim-med";
+    badgeIcon = "🟡";
+    badgeText = "Most Similar Ticket";
+  } else {
+    badgeCls  = "sim-low";
+    badgeIcon = "🟢";
+    badgeText = "Similar Ticket";
+  }
+
+  const stl   = txt(r.status).toLowerCase();
+  const stCls = stl.includes("resolv") ? "status-resolved"
+              : stl.includes("close")  ? "status-closed"
+              : "status-open";
+  const prCls = ["critical","high"].includes(pri) ? "priority-high" : "";
+
+  const pills = [
+    ["Status",     txt(r.status, "N/A"),       stCls],
+    ["Priority",   txt(r.priority, "N/A"),     prCls],
+    ["Resolution", txt(r.resolution, "N/A"),   ""],
+    ["Assignee",   txt(r.assignee, "N/A"),     ""],
+    ["Reporter",   txt(r.reporter, "N/A"),     ""],
+    ["Project",    txt(r.project_name || r.project, "N/A"), ""],
+    ["Created",    txt(r.created, "N/A"),      ""],
+    ["Resolved",   txt(r.resolved, "N/A"),     ""],
+  ].filter(([,v]) => v && v !== "N/A").map(([k,v,c]) =>
+    `<div class="pill ${c}"><span>${k}:</span><strong>${esc(v)}</strong></div>`
+  ).join("");
+
+  const bodyFields = [
+    {l:"📝 Description",        v: txt(r.description), cls:""},
+    {l:"🌐 Environment",        v: txt(r.environment), cls:""},
+    {l:"🔁 Steps to Reproduce", v: txt(r.steps),       cls:""},
+    {l:"✅ Expected",           v: txt(r.expected),    cls:""},
+    {l:"❌ Actual",             v: txt(r.actual),      cls:""},
+  ].filter(f => f.v && f.v.trim() && f.v !== "N/A");
+
+  const left  = bodyFields.filter((_,i) => i%2===0);
+  const right = bodyFields.filter((_,i) => i%2!==0);
+  const fhtml = f =>
+    `<div class="field ${f.cls}">
+       <div class="field-lbl">${f.l}</div>
+       <div class="field-val">${esc(f.v)}</div>
+     </div>`;
+
+  const workaround = txt(r.workaround);
+  const comments = txt(r.comments);
+  const labels = txt(r.labels);
+  const components = txt(r.components);
+
+  const hasWk = workaround && workaround.trim() && workaround !== "N/A";
+  const hasCm = comments   && comments.trim()   && comments   !== "N/A";
+  const hasLb = labels     && labels !== "N/A";
+
+  return `<div class="result-card">
+    <div class="card-stripe ${stripeCls}"></div>
+    <div class="card-header">
+      <div class="card-header-left">
+        <span class="match-num">#${i+1}</span>
+        <span class="ticket-id">${esc(txt(r.issue_key, "N/A"))}</span>
+        <span class="type-badge">${esc(txt(r.issue_type, "N/A"))}</span>
+      </div>
+      <span class="sim-badge ${badgeCls}">${badgeIcon} ${badgeText}</span>
+    </div>
+    <div class="card-summary">${esc(txt(r.summary, "No summary"))}</div>
+    <div class="card-pills">${pills}</div>
+    <div class="card-body">
+      ${left.map(fhtml).join("")}
+      ${right.map(fhtml).join("")}
+      ${hasWk ? `<div class="field workaround full">
+        <div class="field-lbl">🛠️ Workaround</div>
+        <div class="field-val">${esc(workaround)}</div></div>` : ""}
+      ${hasCm ? `<div class="field solution full">
+        <div class="field-lbl">💬 Solution / Comments</div>
+        <div class="field-val">${esc(comments)}</div></div>` : ""}
+      ${hasLb ? `<div class="field full">
+        <div class="field-lbl">🏷️ Labels · Components</div>
+        <div class="field-val">${esc(labels)}${components&&components!=="N/A" ? " · "+esc(components):""}</div></div>` : ""}
+    </div>
+    <div class="card-footer">
+      <span style="font-size:11px;color:var(--muted);flex:1">Was this helpful?</span>
+      <button class="fb-btn pos" onclick="sendFeedback('${esc(txt(r.issue_key, "N/A"))}','helpful',this)">👍 Helpful</button>
+      <button class="fb-btn neg" onclick="sendFeedback('${esc(txt(r.issue_key, "N/A"))}','not_helpful',this)">👎 Not helpful</button>
+    </div>
+  </div>`;
+}
+
+async function sendFeedback(key, val, btn) {
+  btn.classList.add("active");
+  btn.parentElement.querySelectorAll(".fb-btn").forEach(b => b.classList.add("active"));
+  try {
+    await fetch(`${API}/feedback`, {
+      method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({query: lastSearch.query||"", ticket_key:key, feedback:val})
+    });
+  } catch {}
+}
+
+/* ── Dashboard ── */
+async function loadDashboard() {
+  const kg = document.getElementById("kpiGrid");
+  const cg = document.getElementById("chartGrid");
+  kg.innerHTML = `<div style="color:var(--muted);font-size:12px;padding:20px">Loading...</div>`;
+  cg.innerHTML = "";
+  try {
+    const r = await fetch(`${API}/stats`);
+    if (!r.ok) throw new Error();
+    const d = await r.json();
+    const total    = d.total_tickets || 0;
+    const resolved = Object.entries(d.by_status||{}).find(([k])=>/resolv/i.test(k))?.[1] ?? 0;
+    const groups   = d.duplicate_groups   || 0;
+    const projects = Object.keys(d.by_project||{}).length;
+    const resAvg   = d.avg_resolution_days != null ? `${d.avg_resolution_days}d` : "N/A";
+    const kpis = [
+      {icon:"🎫", num:total.toLocaleString(),       lbl:"Total Tickets",    accent:"var(--blue)"},
+      {icon:"✅", num:resolved.toLocaleString(),     lbl:"Resolved",         accent:"var(--green)"},
+      {icon:"🔓", num:(total-resolved).toLocaleString(), lbl:"Open / Other", accent:"var(--yellow)"},
+      {icon:"📁", num:projects,                      lbl:"Projects",         accent:"var(--cyan)"},
+      {icon:"🧩", num:groups.toLocaleString(),       lbl:"Duplicate Groups", accent:"var(--purple)"},
+      {icon:"⏱️", num:resAvg,                        lbl:"Avg Resolve Time", accent:"var(--orange)"},
+    ];
+    kg.innerHTML = kpis.map(k =>
+      `<div class="kpi" style="--accent:${k.accent}">
+        <span class="kpi-icon">${k.icon}</span>
+        <div class="kpi-num">${k.num}</div>
+        <div class="kpi-label">${k.lbl}</div>
+      </div>`).join("");
+    const charts = [
+      {title:"By Status",     data:d.by_status,   color:"var(--blue)"},
+      {title:"By Priority",   data:d.by_priority, color:"var(--yellow)"},
+      {title:"By Issue Type", data:d.by_type,     color:"var(--purple)"},
+      {title:"Top Projects",  data:d.by_project,  color:"var(--cyan)"},
+    ];
+    cg.innerHTML = charts.map(c => buildBarChart(c.title,c.data,c.color)).join("");
+    if (d.monthly_trend && Object.keys(d.monthly_trend).length > 1)
+      cg.insertAdjacentHTML("beforeend", buildTrendChart(d.monthly_trend));
+    document.getElementById("dedupBadge").textContent = groups || "—";
+  } catch {
+    kg.innerHTML = `<div class="empty-state"><div class="eicon">⚠️</div>
+      <p>Could not load dashboard.<br><small>Make sure server is running with an index loaded.</small></p></div>`;
+  }
+}
+
+function buildBarChart(title, data, color) {
+  if (!data || !Object.keys(data).length) return "";
+  const entries = Object.entries(data).sort((a,b)=>b[1]-a[1]).slice(0,10);
+  const max = entries[0][1];
+  return `<div class="chart-card">
+    <div class="chart-title">${title}</div>
+    <div class="bar-list">${entries.map(([name,count]) =>
+      `<div class="bar-row">
+        <div class="bar-hdr"><span class="bar-name">${esc(name)}</span><span class="bar-val">${count.toLocaleString()}</span></div>
+        <div class="bar-track"><div class="bar-fill" style="width:${Math.round(count/max*100)}%;background:${color}"></div></div>
+      </div>`).join("")}
+    </div>
+  </div>`;
+}
+
+function buildTrendChart(trend) {
+  const entries = Object.entries(trend);
+  if (entries.length < 2) return "";
+  const vals = entries.map(([,v])=>v);
+  const max  = Math.max(...vals);
+  const W=800,H=90,pad=4;
+  const pts = entries.map(([label,v],i)=>({
+    x: pad+(i/(entries.length-1))*(W-pad*2),
+    y: H-pad-((v/max)*(H-pad*2)),
+    label, v
+  }));
+  const pathD = pts.map((p,i)=>`${i===0?"M":"L"}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
+  const areaD = `${pathD} L${pts[pts.length-1].x},${H} L${pts[0].x},${H} Z`;
+  return `<div class="chart-card full">
+    <div class="chart-title">Monthly Ticket Volume (last ${entries.length} months) <span class="chart-subtitle">Total across all projects</span></div>
+    <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:90px">
+      <defs><linearGradient id="tg" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="var(--cyan)" stop-opacity=".25"/>
+        <stop offset="100%" stop-color="var(--cyan)" stop-opacity="0"/>
+      </linearGradient></defs>
+      <path d="${areaD}" fill="url(#tg)"/>
+      <path d="${pathD}" fill="none" stroke="var(--cyan)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+      ${pts.filter((_,i)=>i%Math.ceil(pts.length/8)===0||i===pts.length-1).map(p=>
+        `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="3" fill="var(--bg)" stroke="var(--cyan)" stroke-width="2"/>
+         <text x="${p.x.toFixed(1)}" y="${H-1}" font-size="7" fill="var(--muted)" text-anchor="middle" font-family="IBM Plex Mono">${p.label.replace(/^\d{4}-/,"")}</text>`
+      ).join("")}
+    </svg>
+  </div>`;
+}
+
+/* ── Dedup ── */
+async function loadClusters() {
+  const list    = document.getElementById("clusterList");
+  const stats   = document.getElementById("dedupStats");
+  const minSize = parseInt(document.getElementById("minSize").value)||2;
+  list.innerHTML = `<div style="color:var(--muted);font-size:12px;padding:20px">Loading clusters...</div>`;
+  try {
+    const r = await fetch(`${API}/clusters?page=${clusterPage}&per_page=15&min_size=${minSize}`);
+    if (!r.ok) throw new Error(await r.text());
+    const d = await r.json();
+    stats.innerHTML = [
+      {num:d.total_groups,   lbl:"Duplicate Groups"},
+      {num:d.total_affected, lbl:"Tickets Affected"},
+      {num:`${(d.threshold*100).toFixed(0)}%`, lbl:"Similarity Threshold"},
+    ].map(s=>`<div class="dedup-kpi">
+      <div class="num">${typeof s.num==="number"?s.num.toLocaleString():s.num}</div>
+      <div class="lbl">${s.lbl}</div>
+    </div>`).join("");
+    document.getElementById("dedupBadge").textContent = d.total_groups||"—";
+    if (!d.groups||d.groups.length===0) {
+      list.innerHTML = `<div class="empty-state"><div class="eicon">🎉</div><p>No duplicate groups found at this threshold.</p></div>`;
+    } else {
+      list.innerHTML = d.groups.map(g => buildClusterCard(g)).join("");
+    }
+    renderPagination(clusterPage, Math.ceil(d.total_groups/15));
+  } catch(e) {
+    list.innerHTML = `<div class="error-state"><div class="eicon">⚠️</div><p>${esc(e.message)}</p></div>`;
+    stats.innerHTML = "";
+  }
+}
+
+function buildClusterCard(g) {
+  const id = `clust_${Math.random().toString(36).slice(2)}`;
+  return `<div class="cluster-card">
+    <div class="cluster-hdr" onclick="toggleCluster('${id}',this)">
+      <span class="cluster-size">${g.size} tickets</span>
+      <span class="cluster-preview">${esc(g.tickets[0]?.summary||"—")}</span>
+      <span style="font-size:11px;color:var(--muted)">▾</span>
+    </div>
+    <div class="cluster-body" id="${id}">
+      ${g.tickets.map(t=>{
+        const stl=(t.status||"").toLowerCase();
+        const sCls=stl.includes("resolv")?"resolved":stl.includes("close")?"other":"open";
+        return `<div class="cluster-ticket">
+          <span class="ct-key">${esc(t.key)}</span>
+          <span class="ct-sum" title="${esc(t.summary)}">${esc(t.summary)}</span>
+          <span class="ct-status ${sCls}">${esc(t.status)}</span>
+        </div>`;
+      }).join("")}
+    </div>
+  </div>`;
+}
+function toggleCluster(id, hdr) {
+  const body = document.getElementById(id);
+  hdr.classList.toggle("open", body.classList.toggle("open"));
+}
+function renderPagination(page, totalPages) {
+  const el = document.getElementById("pagination");
+  if (totalPages<=1){el.innerHTML="";return;}
+  el.innerHTML=`<button class="page-btn" onclick="goPage(${page-1})" ${page<=1?"disabled":""}>← Prev</button>
+    <span class="page-info">Page ${page} of ${totalPages}</span>
+    <button class="page-btn" onclick="goPage(${page+1})" ${page>=totalPages?"disabled":""}>Next →</button>`;
+}
+function goPage(p){clusterPage=p;loadClusters();}
+
+/* ── Analytics ── */
+async function loadAnalytics() {
+  const grid = document.getElementById("analyticsGrid");
+  const days = document.getElementById("analyticsDays").value;
+  grid.innerHTML = `<div style="color:var(--muted);font-size:12px;padding:20px;grid-column:1/-1">Loading...</div>`;
+  try {
+    const r = await fetch(`${API}/analytics?days=${days}`);
+    if (!r.ok) throw new Error();
+    const d = await r.json();
+    const topQHtml = (d.top_queries||[]).map(q =>
+      `<div class="query-row"><span class="query-text">${esc(q.query)}</span><span class="query-cnt">${q.count}×</span></div>`
+    ).join("") || `<div class="query-row"><span class="query-text" style="color:var(--muted)">No searches yet</span></div>`;
+    const zeroQHtml = (d.zero_result_queries||[]).map(q =>
+      `<div class="zero-q-row">${esc(q.query)} <span style="float:right;font-family:var(--ff-mono);color:var(--red)">${q.count}×</span></div>`
+    ).join("") || `<div style="font-size:12px;color:var(--green);padding:8px">✅ No zero-result queries!</div>`;
+    const recentHtml = (d.recent_searches||[]).map(s =>
+      `<div class="recent-row">
+        <span class="ts">${s.ts?.slice(0,16)||"—"}</span>
+        <span class="q" title="${esc(s.query)}">${esc(s.query)}</span>
+        <span class="mode-tag ${s.mode||"hybrid"}">${s.mode||"hybrid"}</span>
+        <span class="res">${s.results} hits</span>
+        <span class="lat">${s.latency_ms}ms</span>
+      </div>`).join("") || `<div style="color:var(--muted);font-size:12px;padding:8px">No searches logged yet.</div>`;
+    const modeData  = d.searches_by_mode||{};
+    const modeTotal = Object.values(modeData).reduce((a,b)=>a+b,0)||1;
+    const modeHtml  = Object.entries(modeData).map(([m,c])=>
+      `<div class="bar-row" style="margin-bottom:8px">
+        <div class="bar-hdr"><span class="bar-name">${m}</span><span class="bar-val">${c}</span></div>
+        <div class="bar-track"><div class="bar-fill" style="width:${Math.round(c/modeTotal*100)}%;background:var(--blue)"></div></div>
+      </div>`).join("") || `<div style="color:var(--muted);font-size:12px">No data</div>`;
+    const byDay     = d.searches_by_day||[];
+    const sparkHtml = byDay.length>1 ? buildMiniSparkline(byDay) : "";
+    grid.innerHTML = `
+      <div class="analytics-card">
+        <div class="analytics-title">📊 Overall Stats</div>
+        <div class="info-item"><span class="k">Total searches</span><span class="v ok">${(d.total_searches||0).toLocaleString()}</span></div>
+        <div class="info-item"><span class="k">Avg latency</span><span class="v">${d.avg_latency_ms||0}ms</span></div>
+        <div style="margin-top:14px"><div class="analytics-title" style="font-size:12px;margin-bottom:10px">By search mode</div>${modeHtml}</div>
+      </div>
+      <div class="analytics-card">
+        <div class="analytics-title">🔥 Top Queries <span class="chart-subtitle">(last ${days}d)</span></div>
+        ${topQHtml}
+      </div>
+      <div class="analytics-card full">
+        <div class="analytics-title">🕐 Recent Searches</div>
+        <div style="display:grid;grid-template-columns:160px 1fr 60px 70px 70px;gap:8px;padding:6px 10px;font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px">
+          <span>Time</span><span>Query</span><span>Mode</span><span>Results</span><span>Latency</span>
+        </div>
+        ${recentHtml}
+      </div>
+      <div class="analytics-card">
+        <div class="analytics-title">⚠️ Zero-Result Queries</div>
+        <p style="font-size:11px;color:var(--muted);margin-bottom:10px">Queries where no matches were found</p>
+        ${zeroQHtml}
+      </div>
+      <div class="analytics-card">
+        <div class="analytics-title">📅 Daily Volume <span class="chart-subtitle">(last ${days}d)</span></div>
+        ${sparkHtml || `<div style="color:var(--muted);font-size:12px">Not enough data</div>`}
+      </div>`;
+  } catch {
+    grid.innerHTML = `<div class="error-state" style="grid-column:1/-1"><div class="eicon">⚠️</div><p>Could not load analytics.</p></div>`;
+  }
+}
+
+function buildMiniSparkline(byDay) {
+  const vals=byDay.map(d=>d.count), max=Math.max(...vals,1);
+  const W=400,H=60,pd=4;
+  const pts=byDay.map((d,i)=>({x:pd+(i/(byDay.length-1))*(W-pd*2),y:H-pd-(d.count/max)*(H-pd*2),lbl:d.day?.slice(5)||""}));
+  const line=pts.map((p,i)=>`${i===0?"M":"L"}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
+  const area=`${line} L${pts[pts.length-1].x},${H} L${pts[0].x},${H} Z`;
+  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:60px">
+    <defs><linearGradient id="sg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="var(--blue)" stop-opacity=".2"/>
+      <stop offset="100%" stop-color="var(--blue)" stop-opacity="0"/>
+    </linearGradient></defs>
+    <path d="${area}" fill="url(#sg)"/>
+    <path d="${line}" fill="none" stroke="var(--blue)" stroke-width="1.5" stroke-linejoin="round"/>
+    ${pts.filter((_,i)=>i%Math.max(1,Math.ceil(pts.length/6))===0||i===pts.length-1).map(p=>
+      `<text x="${p.x.toFixed(1)}" y="${H-1}" font-size="7" fill="var(--muted)" text-anchor="middle" font-family="IBM Plex Mono">${p.lbl}</text>`).join("")}
+  </svg>`;
+}
+
+/* ── Ingest ── */
+function onFileSelect(e) {
+  selectedFile = e.target.files[0];
+  if (selectedFile) {
+    document.getElementById("dropMain").textContent = `✅ ${selectedFile.name}`;
+    document.getElementById("dropZone").classList.add("has-file");
+  }
+}
+const dz = document.getElementById("dropZone");
+dz.addEventListener("dragover", e=>{e.preventDefault();dz.classList.add("dragover");});
+dz.addEventListener("dragleave", ()=>dz.classList.remove("dragover"));
+dz.addEventListener("drop", e=>{
+  e.preventDefault();dz.classList.remove("dragover");
+  const f=e.dataTransfer.files[0];
+  if(f){selectedFile=f;document.getElementById("dropMain").textContent=`✅ ${f.name}`;dz.classList.add("has-file");}
+});
+
+function selectMode(m, el) {
+  ingestMode = m;
+  document.querySelectorAll(".mode-opt").forEach(o=>o.classList.remove("selected"));
+  el.classList.add("selected");
+}
+
+async function startIngest() {
+  const btn = document.getElementById("ingestBtn");
+  btn.disabled = true;
+  showProg(0, "Starting ingest...", "load");
+  try {
+    let resp;
+    if (selectedFile) {
+      const form = new FormData();
+      form.append("file", selectedFile);
+      form.append("mode", ingestMode);
+      resp = await fetch(`${API}/ingest/upload`, {method:"POST", body:form});
+    } else {
+      const csv = document.getElementById("csvPath").value.trim()||"data/jira_tickets.csv";
+      resp = await fetch(`${API}/ingest`, {
+        method:"POST", headers:{"Content-Type":"application/json"},
+        body: JSON.stringify({csv_path:csv, mode:ingestMode})
+      });
+    }
+    const d = await resp.json();
+    if (!resp.ok) {showProgError(d.error||"Failed to start");btn.disabled=false;return;}
+    pollIngest();
+  } catch(e) {
+    showProgError("Cannot reach server: "+e.message);
+    btn.disabled=false;
+  }
+}
+
+function pollIngest() {
+  clearInterval(pollTimer);
+  pollTimer = setInterval(async()=>{
+    try {
+      const r=await fetch(`${API}/ingest/status`);
+      const d=await r.json();
+      const pct=d.total>0?Math.round(d.progress/d.total*100):0;
+      showProg(pct,d.message,d.phase);
+      if(!d.running){clearInterval(pollTimer);document.getElementById("ingestBtn").disabled=false;if(!d.error){checkServer();refreshSystemStatus();}}
+    } catch {}
+  }, 800);
+}
+
+function showProg(pct, msg, phase) {
+  document.getElementById("progSection").style.display="block";
+  document.getElementById("progFill").style.width=pct+"%";
+  document.getElementById("progPct").textContent=pct+"%";
+  const lbl=document.getElementById("progMsg");
+  lbl.textContent=msg;
+  lbl.style.color=msg.startsWith("❌")?"var(--red)":msg.startsWith("✅")?"var(--green)":"var(--muted2)";
+  document.getElementById("progPhase").innerHTML=PHASES.map(p=>{
+    let cls="pending";
+    if(p===phase)cls="active";
+    else if(PHASES.indexOf(p)<PHASES.indexOf(phase))cls="done";
+    if(msg.startsWith("❌"))cls=p===phase?"error":cls;
+    return `<span class="phase-pip ${cls}">${p}</span>`;
+  }).join("");
+}
+function showProgError(msg){showProg(0,"❌ "+msg,"error");}
+
+/* ── Chat Agent ── */
+function appendChatMessage(text, role = "bot") {
+  const box = document.getElementById("chatMessages");
+  const div = document.createElement("div");
+  div.className = `msg ${role}`;
+  div.textContent = text;
+  box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+  return div;
+}
+
+function setChatStatus(ok, text) {
+  const el = document.getElementById("chatStatus");
+  el.innerHTML = `Agent: <span class="${ok ? "on" : "off"}">${esc(text)}</span>`;
+}
+
+async function newChatSession() {
+  try {
+    const resp = await fetch(`${API}/chat/session`, {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({})
+    });
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const data = await resp.json();
+    chatSessionId = data.session_id;
+    document.getElementById("chatSessionId").value = chatSessionId;
+    setChatStatus(true, "ready");
+  } catch (e) {
+    setChatStatus(false, `session error: ${e.message}`);
+  }
+}
+
+async function clearChatSession() {
+  const box = document.getElementById("chatMessages");
+  box.innerHTML = `<div class="msg meta">Conversation cleared.</div>`;
+  if (!chatSessionId) {
+    await newChatSession();
+    return;
+  }
+  try {
+    await fetch(`${API}/chat/session/${encodeURIComponent(chatSessionId)}`, {method: "DELETE"});
+  } catch {}
+  await newChatSession();
+}
+
+async function initChatTab() {
+  if (!chatSessionId) {
+    await newChatSession();
+  }
+  document.getElementById("chatInput")?.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && e.ctrlKey) sendChat();
+  }, {once: true});
+}
+
+async function sendChat() {
+  const input = document.getElementById("chatInput");
+  const btn = document.getElementById("chatSendBtn");
+  const forceJira = document.getElementById("togForceJira").classList.contains("on");
+  const useStream = document.getElementById("togChatStream").classList.contains("on");
+  const message = input.value.trim();
+  if (!message) return;
+
+  if (!chatSessionId) await newChatSession();
+
+  appendChatMessage(message, "user");
+  input.value = "";
+  btn.disabled = true;
+  btn.textContent = "Sending...";
+  setChatStatus(true, "thinking");
+
+  try {
+    if (useStream) {
+      await sendChatStream(message, forceJira);
+    } else {
+      const resp = await fetch(`${API}/chat`, {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({session_id: chatSessionId, message, force_jira: forceJira})
+      });
+      const data = await resp.json();
+      if (!resp.ok) throw new Error(data.error || `HTTP ${resp.status}`);
+      if (data.session_id) {
+        chatSessionId = data.session_id;
+        document.getElementById("chatSessionId").value = chatSessionId;
+      }
+      const jiraUsed = !!(data.jira && data.jira.used);
+      document.getElementById("chatJiraHint").textContent = `Jira: ${jiraUsed ? "used" : "not used"}`;
+      appendChatMessage(data.reply || "No response", "bot");
+      setChatStatus(true, "ready");
+    }
+  } catch (e) {
+    appendChatMessage(`Error: ${e.message}`, "meta");
+    setChatStatus(false, "error");
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Send";
+  }
+}
+
+async function sendChatStream(message, forceJira) {
+  const resp = await fetch(`${API}/chat/stream`, {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({session_id: chatSessionId, message, force_jira: forceJira})
+  });
+  if (!resp.ok || !resp.body) {
+    const txt = await resp.text();
+    throw new Error(`stream failed: ${resp.status} ${txt}`);
+  }
+
+  const reader = resp.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let botBubble = appendChatMessage("", "bot");
+
+  while (true) {
+    const {value, done} = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, {stream: true});
+
+    while (true) {
+      const splitIdx = buffer.indexOf("\n\n");
+      if (splitIdx === -1) break;
+      const chunk = buffer.slice(0, splitIdx);
+      buffer = buffer.slice(splitIdx + 2);
+
+      const lines = chunk.split("\n");
+      let event = "message";
+      let dataStr = "";
+      for (const line of lines) {
+        if (line.startsWith("event:")) event = line.slice(6).trim();
+        if (line.startsWith("data:")) dataStr += line.slice(5).trim();
+      }
+      if (!dataStr) continue;
+
+      let data;
+      try { data = JSON.parse(dataStr); } catch { continue; }
+
+      if (event === "meta") {
+        if (data.session_id) {
+          chatSessionId = data.session_id;
+          document.getElementById("chatSessionId").value = chatSessionId;
+        }
+        const jiraUsed = !!(data.jira && data.jira.used);
+        document.getElementById("chatJiraHint").textContent = `Jira: ${jiraUsed ? "used" : "not used"}`;
+      } else if (event === "token") {
+        botBubble.textContent += (data.text || "");
+        const box = document.getElementById("chatMessages");
+        box.scrollTop = box.scrollHeight;
+      } else if (event === "done") {
+        setChatStatus(true, "ready");
+      } else if (event === "error") {
+        throw new Error(data.error || data.details || "stream error");
+      }
+    }
+  }
+}
+
+async function refreshSystemStatus() {
+  const el=document.getElementById("sysStatus");
+  try {
+    const r=await fetch(`${API}/health`);
+    const d=await r.json();
+    const rows=[
+      ["Index ready",   d.ready?"✅ Yes":"⚠️  No",        d.ready?"ok":"warn"],
+      ["Main tickets",  (d.main_tickets||0).toLocaleString(), "ok"],
+      ["Delta tickets", (d.delta_tickets||0).toLocaleString(),"ok"],
+      ["BM25 index",    d.bm25_ready?"✅ Active":"—",     d.bm25_ready?"ok":"off"],
+      ["Re-ranker",     d.reranker_ready?"✅ Active":"—",  d.reranker_ready?"ok":"off"],
+      ["Clusters",      d.clusters_ready?"✅ Built":"—",   d.clusters_ready?"ok":"off"],
+    ];
+    el.innerHTML=rows.map(([k,v,c])=>
+      `<div class="info-item"><span class="k">${k}</span><span class="v ${c}">${v}</span></div>`
+    ).join("");
+    const tR=document.getElementById("tRerank");
+    if(tR){tR.textContent=d.reranker_ready?"active":"not loaded";tR.className="v "+(d.reranker_ready?"ok":"warn");}
+  } catch {
+    el.innerHTML=`<div class="info-item"><span class="k" style="color:var(--red)">Server offline</span></div>`;
+  }
+}
+
+function esc(s){
+  return String(s??"")
+    .replace(/&/g,"&amp;")
+    .replace(/</g,"&lt;")
+    .replace(/>/g,"&gt;")
+    .replace(/\"/g,"&quot;")
+    .replace(/'/g,"&#39;");
+}
+
+initChatTab();
+</script>
+</body>
+</html>

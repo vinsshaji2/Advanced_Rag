@@ -1,0 +1,1074 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Jira AI Search Agent</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #0d1117;
+      --surface:   #161b22;
+      --surface2:  #21262d;
+      --border:    #30363d;
+      --border2:   #21262d;
+      --text:      #e6edf3;
+      --muted:     #8b949e;
+      --blue:      #58a6ff;
+      --green:     #3fb950;
+      --yellow:    #e3b341;
+      --red:       #f85149;
+      --purple:    #bc8cff;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    /* ── Header ── */
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 0 32px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 56px;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    .header-left { display: flex; align-items: center; gap: 12px; }
+    header h1 { font-size: 18px; font-weight: 700; color: var(--blue); }
+    header .badge {
+      font-size: 11px;
+      color: var(--muted);
+      background: var(--surface2);
+      padding: 2px 10px;
+      border-radius: 20px;
+      border: 1px solid var(--border);
+    }
+
+    .server-pill {
+      display: flex; align-items: center; gap: 6px;
+      font-size: 12px; color: var(--muted);
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 4px 12px;
+    }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: #484f58; flex-shrink: 0; }
+    .dot.online  { background: var(--green); box-shadow: 0 0 5px var(--green); }
+    .dot.offline { background: var(--red);   box-shadow: 0 0 5px var(--red); }
+
+    /* ── Nav tabs ── */
+    nav {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 0 32px;
+      display: flex;
+      gap: 0;
+    }
+
+    .tab-btn {
+      background: none;
+      border: none;
+      border-bottom: 2px solid transparent;
+      color: var(--muted);
+      padding: 12px 20px;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .tab-btn:hover { color: var(--text); }
+    .tab-btn.active { color: var(--blue); border-bottom-color: var(--blue); }
+
+    /* ── Tabs ── */
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
+
+    /* ── Layout ── */
+    .main { max-width: 1100px; margin: 0 auto; padding: 32px 24px; }
+
+    /* ── Search tab ── */
+    .search-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 24px;
+      margin-bottom: 28px;
+    }
+
+    .search-panel label {
+      display: block;
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 10px;
+      font-weight: 500;
+    }
+
+    .input-row { display: flex; gap: 12px; }
+
+    textarea {
+      flex: 1;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 16px;
+      color: var(--text);
+      font-size: 14px;
+      resize: vertical;
+      min-height: 90px;
+      font-family: inherit;
+      line-height: 1.55;
+      transition: border-color 0.2s;
+    }
+    textarea:focus { outline: none; border-color: var(--blue); }
+    textarea::placeholder { color: #484f58; }
+
+    .right-controls { display: flex; flex-direction: column; gap: 10px; min-width: 130px; }
+
+    select {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      padding: 9px 12px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    .btn-primary {
+      background: #238636;
+      border: none;
+      border-radius: 8px;
+      color: #fff;
+      font-size: 14px;
+      font-weight: 600;
+      padding: 12px;
+      cursor: pointer;
+      transition: background 0.2s;
+      flex: 1;
+    }
+    .btn-primary:hover { background: #2ea043; }
+    .btn-primary:disabled { background: var(--surface2); color: #484f58; cursor: not-allowed; }
+
+    .chips { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .chips-label { font-size: 12px; color: var(--muted); }
+    .chip {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 4px 14px;
+      font-size: 12px;
+      color: var(--blue);
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .chip:hover { background: #388bfd1a; border-color: var(--blue); }
+
+    /* ── Status bar ── */
+    #statusBar {
+      display: none;
+      align-items: center;
+      gap: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 16px;
+      margin-bottom: 20px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .spinner {
+      width: 15px; height: 15px;
+      border: 2px solid var(--border);
+      border-top-color: var(--blue);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      flex-shrink: 0;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Results notice banner ── */
+    .notice-banner {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: #388bfd10;
+      border: 1px solid #388bfd30;
+      border-radius: 8px;
+      padding: 10px 16px;
+      margin-bottom: 16px;
+      font-size: 13px;
+      color: var(--blue);
+    }
+
+    /* ── Result cards ── */
+    #results { display: flex; flex-direction: column; gap: 16px; }
+
+    .result-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      animation: fadeIn 0.25s ease;
+    }
+    @keyframes fadeIn { from { opacity:0; transform: translateY(6px); } to { opacity:1; transform: none; } }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 20px;
+      border-bottom: 1px solid var(--border2);
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .card-header-left { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+    .match-num { font-size: 11px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
+    .ticket-id {
+      background: #388bfd15;
+      border: 1px solid #388bfd30;
+      color: var(--blue);
+      padding: 3px 10px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 700;
+      font-family: monospace;
+    }
+    .issue-type-badge {
+      background: var(--surface2);
+      color: var(--muted);
+      padding: 3px 10px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 500;
+    }
+
+    .sim-badge {
+      padding: 4px 14px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .sim-high   { background: #f8514915; color: var(--red);    border: 1px solid #f8514935; }
+    .sim-medium { background: #e3b34115; color: var(--yellow); border: 1px solid #e3b34135; }
+    .sim-low    { background: #3fb95015; color: var(--green);  border: 1px solid #3fb95035; }
+
+    .card-summary {
+      padding: 14px 20px;
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text);
+      border-bottom: 1px solid var(--border2);
+      line-height: 1.4;
+    }
+
+    /* ── Meta pills row ── */
+    .card-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 12px 20px;
+      border-bottom: 1px solid var(--border2);
+    }
+
+    .meta-pill {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 4px 10px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .meta-pill strong { color: var(--text); }
+    .status-open     { color: var(--blue) !important; }
+    .status-resolved { color: var(--green) !important; }
+    .status-closed   { color: var(--muted) !important; }
+
+    /* ── Card body: two-column grid ── */
+    .card-body {
+      padding: 16px 20px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    .card-body .full-width { grid-column: 1 / -1; }
+
+    .field-group { display: flex; flex-direction: column; gap: 4px; }
+    .field-label {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: var(--muted);
+    }
+    .field-value {
+      font-size: 13px;
+      color: #c9d1d9;
+      line-height: 1.6;
+      background: var(--bg);
+      border-radius: 6px;
+      padding: 9px 12px;
+      border: 1px solid var(--border2);
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .field-group.solution .field-value {
+      border-color: #3fb95025;
+      background: #3fb95008;
+    }
+    .field-group.workaround .field-value {
+      border-color: #e3b34125;
+      background: #e3b34108;
+    }
+
+    /* ── Empty / error ── */
+    .empty-state, .error-state {
+      text-align: center;
+      padding: 60px 20px;
+      color: var(--muted);
+    }
+    .empty-state .icon, .error-state .icon { font-size: 44px; margin-bottom: 14px; }
+    .error-state { color: var(--red); }
+
+    /* ─────────────────────────────────────────
+       DASHBOARD TAB
+    ───────────────────────────────────────── */
+    .dashboard-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+      gap: 16px;
+      margin-bottom: 28px;
+    }
+
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      text-align: center;
+    }
+    .stat-card .stat-icon { font-size: 28px; margin-bottom: 8px; }
+    .stat-card .stat-num  { font-size: 32px; font-weight: 700; color: var(--blue); line-height: 1; }
+    .stat-card .stat-label { font-size: 12px; color: var(--muted); margin-top: 6px; }
+
+    .chart-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-bottom: 28px;
+    }
+
+    .chart-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+    }
+    .chart-card h3 {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .bar-list { display: flex; flex-direction: column; gap: 10px; }
+
+    .bar-row { display: flex; flex-direction: column; gap: 4px; }
+    .bar-header { display: flex; justify-content: space-between; font-size: 12px; }
+    .bar-name { color: var(--muted); }
+    .bar-count { color: var(--text); font-weight: 600; }
+    .bar-track { background: var(--border2); border-radius: 4px; height: 6px; }
+    .bar-fill  { height: 6px; border-radius: 4px; transition: width 0.6s ease; }
+
+    .refresh-btn {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--muted);
+      font-size: 13px;
+      padding: 8px 16px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .refresh-btn:hover { color: var(--text); border-color: var(--muted); }
+
+    /* ─────────────────────────────────────────
+       INGEST TAB
+    ───────────────────────────────────────── */
+    .ingest-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 28px;
+      max-width: 640px;
+    }
+
+    .ingest-panel h2 { font-size: 16px; font-weight: 600; margin-bottom: 6px; }
+    .ingest-panel p  { font-size: 13px; color: var(--muted); line-height: 1.6; margin-bottom: 20px; }
+
+    .form-group { margin-bottom: 18px; }
+    .form-group label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 8px; font-weight: 500; }
+
+    .drop-zone {
+      border: 2px dashed var(--border);
+      border-radius: 10px;
+      padding: 36px 24px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s;
+      background: var(--bg);
+      position: relative;
+    }
+    .drop-zone:hover, .drop-zone.drag-over {
+      border-color: var(--blue);
+      background: #388bfd08;
+    }
+    .drop-zone input[type="file"] {
+      position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%;
+    }
+    .drop-icon   { font-size: 36px; margin-bottom: 10px; }
+    .drop-text   { font-size: 14px; color: var(--muted); }
+    .drop-subtext { font-size: 12px; color: #484f58; margin-top: 4px; }
+    .drop-zone.has-file .drop-text { color: var(--green); }
+
+    .or-divider {
+      text-align: center;
+      color: var(--muted);
+      font-size: 12px;
+      margin: 16px 0;
+      position: relative;
+    }
+    .or-divider::before, .or-divider::after {
+      content: "";
+      position: absolute;
+      top: 50%;
+      width: 40%;
+      height: 1px;
+      background: var(--border);
+    }
+    .or-divider::before { left: 0; }
+    .or-divider::after  { right: 0; }
+
+    input[type="text"] {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 14px;
+      color: var(--text);
+      font-size: 14px;
+      font-family: monospace;
+    }
+    input[type="text"]:focus { outline: none; border-color: var(--blue); }
+    input[type="text"]::placeholder { color: #484f58; }
+
+    .btn-ingest {
+      background: #6e40c9;
+      border: none;
+      border-radius: 8px;
+      color: #fff;
+      font-size: 14px;
+      font-weight: 600;
+      padding: 12px 28px;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .btn-ingest:hover   { background: #8957e5; }
+    .btn-ingest:disabled { background: var(--surface2); color: #484f58; cursor: not-allowed; }
+
+    /* Progress bar */
+    .progress-section {
+      margin-top: 24px;
+      display: none;
+    }
+    .progress-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+    .progress-track {
+      background: var(--border2);
+      border-radius: 8px;
+      height: 10px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 10px;
+      border-radius: 8px;
+      background: linear-gradient(90deg, #6e40c9, #8957e5);
+      transition: width 0.4s ease;
+      width: 0%;
+    }
+    .progress-msg {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 8px;
+    }
+    .progress-done {
+      color: var(--green);
+      font-weight: 600;
+    }
+    .progress-err {
+      color: var(--red);
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+
+<!-- ── Header ── -->
+<header>
+  <div class="header-left">
+    <h1>🤖 Jira AI Search Agent</h1>
+    <span class="badge">FAISS + SentenceTransformers</span>
+  </div>
+  <div class="server-pill">
+    <div class="dot" id="serverDot"></div>
+    <span id="serverStatusText">Checking...</span>
+  </div>
+</header>
+
+<!-- ── Nav ── -->
+<nav>
+  <button class="tab-btn active" onclick="switchTab('search', this)">🔍 Search</button>
+  <button class="tab-btn" onclick="switchTab('dashboard', this)">📊 Dashboard</button>
+  <button class="tab-btn" onclick="switchTab('ingest', this)">📥 Ingest Data</button>
+</nav>
+
+<!-- ══════════════════════════════════════
+     SEARCH TAB
+══════════════════════════════════════ -->
+<div id="tab-search" class="tab-pane active">
+  <div class="main">
+
+    <div class="search-panel">
+      <label>Describe your issue or paste an error / ticket summary:</label>
+      <div class="input-row">
+        <textarea id="queryInput"
+          placeholder="e.g. Login page not loading after password reset&#10;e.g. NullPointerException in UserService line 42&#10;e.g. Payment gateway timing out on checkout"></textarea>
+        <div class="right-controls">
+          <select id="topK">
+            <option value="3">Top 3</option>
+            <option value="5" selected>Top 5</option>
+            <option value="10">Top 10</option>
+            <option value="20">Top 20</option>
+          </select>
+          <button class="btn-primary" id="searchBtn" onclick="doSearch()">🔍 Search</button>
+        </div>
+      </div>
+      <div class="chips">
+        <span class="chips-label">Try:</span>
+        <div class="chip" onclick="setExample('Login page not loading after password reset')">Login not loading</div>
+        <div class="chip" onclick="setExample('Payment gateway timeout during checkout')">Payment timeout</div>
+        <div class="chip" onclick="setExample('NullPointerException in production')">NullPointerException</div>
+        <div class="chip" onclick="setExample('Dashboard charts not rendering')">Charts not rendering</div>
+        <div class="chip" onclick="setExample('API returns 500 error on file upload')">500 on upload</div>
+      </div>
+    </div>
+
+    <div id="statusBar">
+      <div class="spinner"></div>
+      <span id="statusText">Searching tickets...</span>
+    </div>
+
+    <div id="results"></div>
+
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════
+     DASHBOARD TAB
+══════════════════════════════════════ -->
+<div id="tab-dashboard" class="tab-pane">
+  <div class="main">
+
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
+      <h2 style="font-size:18px; font-weight:600;">📊 Ticket Database Overview</h2>
+      <button class="refresh-btn" onclick="loadDashboard()">↻ Refresh</button>
+    </div>
+
+    <div class="dashboard-grid" id="statsCards">
+      <!-- filled by JS -->
+    </div>
+
+    <div class="chart-row" id="chartsRow">
+      <!-- filled by JS -->
+    </div>
+
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════
+     INGEST TAB
+══════════════════════════════════════ -->
+<div id="tab-ingest" class="tab-pane">
+  <div class="main">
+
+    <div class="ingest-panel">
+      <h2>📥 Ingest Jira CSV Data</h2>
+      <p>Upload a new Jira export CSV or point to an existing file path on the server. The system will embed all tickets and rebuild the FAISS search index automatically.</p>
+
+      <!-- Upload -->
+      <div class="form-group">
+        <label>Upload CSV file</label>
+        <div class="drop-zone" id="dropZone">
+          <input type="file" id="fileInput" accept=".csv" onchange="onFileSelect(event)" />
+          <div class="drop-icon">📄</div>
+          <div class="drop-text" id="dropText">Drag & drop CSV here, or click to browse</div>
+          <div class="drop-subtext">Jira export format · .csv files only</div>
+        </div>
+      </div>
+
+      <div class="or-divider">or use server path</div>
+
+      <!-- Path -->
+      <div class="form-group">
+        <label>Server CSV path</label>
+        <input type="text" id="csvPath" placeholder="data/jira_tickets.csv" value="data/jira_tickets.csv" />
+      </div>
+
+      <button class="btn-ingest" id="ingestBtn" onclick="startIngest()">⚡ Start Ingest</button>
+
+      <!-- Progress -->
+      <div class="progress-section" id="progressSection">
+        <div class="progress-label">
+          <span id="progressMsg" class="progress-msg">Initializing...</span>
+          <span id="progressPct">0%</span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" id="progressFill"></div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════
+     SCRIPTS
+══════════════════════════════════════ -->
+<script>
+  const API = "http://localhost:5000";
+  let ingestPollTimer = null;
+  let selectedFile = null;
+
+  // ───────────────────────────────────────
+  // Tab switching
+  // ───────────────────────────────────────
+  function switchTab(name, el) {
+    document.querySelectorAll(".tab-pane").forEach(p => p.classList.remove("active"));
+    document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+    document.getElementById(`tab-${name}`).classList.add("active");
+    el.classList.add("active");
+    if (name === "dashboard") loadDashboard();
+  }
+
+  // ───────────────────────────────────────
+  // Server health check
+  // ───────────────────────────────────────
+  async function checkServer() {
+    const dot  = document.getElementById("serverDot");
+    const text = document.getElementById("serverStatusText");
+    try {
+      const r = await fetch(`${API}/health`, { signal: AbortSignal.timeout(3000) });
+      const data = await r.json();
+      if (r.ok && data.ready) {
+        dot.className = "dot online";
+        text.textContent = `Online · ${data.total_tickets?.toLocaleString() ?? "?"} tickets`;
+      } else if (r.ok) {
+        dot.className = "dot offline";
+        text.textContent = "Online · No index";
+      } else { throw new Error(); }
+    } catch {
+      dot.className = "dot offline";
+      text.textContent = "Offline — run server.py";
+    }
+  }
+
+  checkServer();
+  setInterval(checkServer, 10000);
+
+  // ───────────────────────────────────────
+  // Search
+  // ───────────────────────────────────────
+  function setExample(t) {
+    document.getElementById("queryInput").value = t;
+    document.getElementById("queryInput").focus();
+  }
+
+  document.getElementById("queryInput").addEventListener("keydown", e => {
+    if (e.key === "Enter" && e.ctrlKey) doSearch();
+  });
+
+  async function doSearch() {
+    const query = document.getElementById("queryInput").value.trim();
+    const topK  = parseInt(document.getElementById("topK").value);
+    const btn   = document.getElementById("searchBtn");
+    const bar   = document.getElementById("statusBar");
+
+    if (!query) {
+      document.getElementById("results").innerHTML =
+        `<div class="empty-state"><div class="icon">💬</div><p>Please enter an issue description to search.</p></div>`;
+      return;
+    }
+
+    btn.disabled = true;
+    btn.textContent = "Searching...";
+    bar.style.display = "flex";
+    document.getElementById("statusText").textContent = `Searching for up to ${topK} unique tickets...`;
+    document.getElementById("results").innerHTML = "";
+
+    try {
+      const resp = await fetch(`${API}/search`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ query, top_k: topK })
+      });
+
+      if (!resp.ok) {
+        const err = await resp.json().catch(() => ({}));
+        throw new Error(err.error || `Server error: ${resp.status}`);
+      }
+
+      const data = await resp.json();
+      bar.style.display = "none";
+      renderResults(data.results, query, topK, data.total_matches);
+
+    } catch (err) {
+      bar.style.display = "none";
+      document.getElementById("results").innerHTML =
+        `<div class="error-state">
+          <div class="icon">⚠️</div>
+          <p><strong>Could not connect to search server</strong></p>
+          <p style="margin-top:8px;font-size:13px;">Make sure <code>python server.py</code> is running.</p>
+          <p style="margin-top:4px;font-size:12px;color:#8b949e">${esc(err.message)}</p>
+        </div>`;
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "🔍 Search";
+    }
+  }
+
+  // ───────────────────────────────────────
+  // Render results
+  // ───────────────────────────────────────
+  function renderResults(results, query, requestedK, found) {
+    const container = document.getElementById("results");
+
+    if (!results || results.length === 0) {
+      container.innerHTML =
+        `<div class="empty-state"><div class="icon">🔍</div><p>No similar tickets found for "<strong>${esc(query)}</strong>"</p></div>`;
+      return;
+    }
+
+    let html = "";
+
+    // Notice banner when fewer unique tickets than requested
+    if (found < requestedK) {
+      html += `<div class="notice-banner">
+        ℹ️ You requested <strong>${requestedK}</strong> results — only <strong>${found} unique</strong> similar ticket${found === 1 ? "" : "s"} found.
+      </div>`;
+    } else {
+      html += `<div class="notice-banner" style="background:#3fb95010;border-color:#3fb95030;color:var(--green)">
+        ✅ Showing <strong>${found}</strong> unique similar ticket${found === 1 ? "" : "s"} for "<em>${esc(query)}</em>"
+      </div>`;
+    }
+
+    html += results.map((r, i) => buildCard(r, i)).join("");
+    container.innerHTML = html;
+  }
+
+  function buildCard(r, i) {
+    const sim      = r.similarity_percentage;
+    const simClass = sim > 80 ? "sim-high" : sim > 50 ? "sim-medium" : "sim-low";
+    const simIcon  = sim > 80 ? "🔴" : sim > 50 ? "🟡" : "🟢";
+    const simLabel = sim > 80 ? `${simIcon} ${sim}% — Likely Duplicate`
+                   : sim > 50 ? `${simIcon} ${sim}% — Possibly Related`
+                   :            `${simIcon} ${sim}% — Low Similarity`;
+
+    const stl = (r.status || "").toLowerCase();
+    const statusClass = stl.includes("resolv") ? "status-resolved"
+                      : stl.includes("close")  ? "status-closed"
+                      : "status-open";
+
+    const metaPills = [
+      ["Status",     `<strong class="${statusClass}">${esc(r.status)}</strong>`],
+      ["Priority",   `<strong>${esc(r.priority)}</strong>`],
+      ["Resolution", `<strong>${esc(r.resolution)}</strong>`],
+      ["Handled by", `<strong>${esc(r.assignee)}</strong>`],
+      ["Reporter",   `<strong>${esc(r.reporter)}</strong>`],
+      ["Project",    `<strong>${esc(r.project_name)}</strong>`],
+      ["Created",    `<strong>${esc(r.created)}</strong>`],
+      ["Resolved",   `<strong>${esc(r.resolved)}</strong>`],
+    ].filter(([,v]) => !v.includes(">N/A<") && !v.includes("><")).map(([label, val]) =>
+      `<div class="meta-pill"><span>${label}:</span> ${val}</div>`
+    ).join("");
+
+    const bodyFields = [
+      { label: "📝 Description",        value: r.description,  cls: "" },
+      { label: "🌐 Environment",        value: r.environment,  cls: "" },
+      { label: "🔁 Steps to Reproduce", value: r.steps,        cls: "" },
+      { label: "✅ Expected Result",    value: r.expected,     cls: "" },
+      { label: "❌ Actual Result",      value: r.actual,       cls: "" },
+    ].filter(f => f.value && f.value.trim() && f.value !== "N/A");
+
+    const hasWorkaround = r.workaround && r.workaround.trim() && r.workaround !== "N/A";
+    const hasComments   = r.comments   && r.comments.trim()   && r.comments   !== "N/A";
+    const hasLabels     = r.labels && r.labels !== "N/A";
+
+    const halfLen = Math.ceil(bodyFields.length / 2);
+    const col1 = bodyFields.slice(0, halfLen);
+    const col2 = bodyFields.slice(halfLen);
+
+    function fieldHtml(f) {
+      return `<div class="field-group ${f.cls}">
+        <div class="field-label">${f.label}</div>
+        <div class="field-value">${esc(f.value)}</div>
+      </div>`;
+    }
+
+    return `
+      <div class="result-card">
+        <div class="card-header">
+          <div class="card-header-left">
+            <span class="match-num">Match #${i+1}</span>
+            <span class="ticket-id">${esc(r.issue_key)}</span>
+            <span class="issue-type-badge">${esc(r.issue_type)}</span>
+          </div>
+          <span class="sim-badge ${simClass}">${simLabel}</span>
+        </div>
+
+        <div class="card-summary">${esc(r.summary)}</div>
+
+        <div class="card-meta">${metaPills}</div>
+
+        <div class="card-body">
+          ${col1.map(fieldHtml).join("")}
+          ${col2.map(fieldHtml).join("")}
+          ${hasWorkaround ? `<div class="field-group workaround full-width">
+            <div class="field-label">🛠️ Workaround</div>
+            <div class="field-value">${esc(r.workaround)}</div>
+          </div>` : ""}
+          ${hasComments ? `<div class="field-group solution full-width">
+            <div class="field-label">💬 Solution / Comments</div>
+            <div class="field-value">${esc(r.comments)}</div>
+          </div>` : ""}
+          ${hasLabels ? `<div class="field-group full-width">
+            <div class="field-label">🏷️ Labels · Components</div>
+            <div class="field-value">${esc(r.labels)}${r.components && r.components !== "N/A" ? "  ·  " + esc(r.components) : ""}</div>
+          </div>` : ""}
+        </div>
+      </div>`;
+  }
+
+  // ───────────────────────────────────────
+  // Dashboard
+  // ───────────────────────────────────────
+  async function loadDashboard() {
+    const cards = document.getElementById("statsCards");
+    const charts = document.getElementById("chartsRow");
+    cards.innerHTML  = `<div style="color:var(--muted);font-size:13px;">Loading...</div>`;
+    charts.innerHTML = "";
+
+    try {
+      const r = await fetch(`${API}/stats`);
+      if (!r.ok) throw new Error("No data");
+      const d = await r.json();
+
+      const total    = d.total_tickets ?? 0;
+      const resolved = Object.entries(d.by_status || {}).find(([k]) => /resolv/i.test(k))?.[1] ?? 0;
+      const open     = total - resolved;
+      const projects = Object.keys(d.by_project || {}).length;
+      const types    = Object.keys(d.by_type    || {}).length;
+
+      cards.innerHTML = [
+        { icon: "🎫", num: total.toLocaleString(),    label: "Total Tickets" },
+        { icon: "✅", num: resolved.toLocaleString(), label: "Resolved" },
+        { icon: "🔓", num: open.toLocaleString(),     label: "Open / Other" },
+        { icon: "📁", num: projects,                  label: "Projects" },
+        { icon: "🏷️", num: types,                     label: "Issue Types" },
+      ].map(s => `
+        <div class="stat-card">
+          <div class="stat-icon">${s.icon}</div>
+          <div class="stat-num">${s.num}</div>
+          <div class="stat-label">${s.label}</div>
+        </div>`).join("");
+
+      charts.innerHTML = [
+        { title: "📊 By Status",   data: d.by_status,   color: "#58a6ff" },
+        { title: "🔥 By Priority", data: d.by_priority, color: "#e3b341" },
+        { title: "🏷️ By Type",     data: d.by_type,     color: "#bc8cff" },
+        { title: "📁 By Project",  data: d.by_project,  color: "#3fb950" },
+      ].map(ch => buildChart(ch.title, ch.data, ch.color)).join("");
+
+    } catch {
+      cards.innerHTML = `<div class="error-state"><div class="icon">⚠️</div><p>Could not load stats.<br><small>Make sure server.py is running and index is loaded.</small></p></div>`;
+    }
+  }
+
+  function buildChart(title, data, color) {
+    if (!data || !Object.keys(data).length) return "";
+    const entries = Object.entries(data).sort((a,b) => b[1]-a[1]).slice(0, 8);
+    const max = entries[0][1];
+
+    const bars = entries.map(([name, count]) => {
+      const pct = Math.round((count/max)*100);
+      return `<div class="bar-row">
+        <div class="bar-header">
+          <span class="bar-name">${esc(name)}</span>
+          <span class="bar-count">${count.toLocaleString()}</span>
+        </div>
+        <div class="bar-track">
+          <div class="bar-fill" style="width:${pct}%;background:${color}"></div>
+        </div>
+      </div>`;
+    }).join("");
+
+    return `<div class="chart-card"><h3>${title}</h3><div class="bar-list">${bars}</div></div>`;
+  }
+
+  // ───────────────────────────────────────
+  // Ingest
+  // ───────────────────────────────────────
+  function onFileSelect(e) {
+    selectedFile = e.target.files[0];
+    if (selectedFile) {
+      document.getElementById("dropText").textContent = `✅ ${selectedFile.name} selected`;
+      document.getElementById("dropZone").classList.add("has-file");
+    }
+  }
+
+  // Drag-over styling
+  const dz = document.getElementById("dropZone");
+  dz.addEventListener("dragover",  e => { e.preventDefault(); dz.classList.add("drag-over"); });
+  dz.addEventListener("dragleave", ()  => dz.classList.remove("drag-over"));
+  dz.addEventListener("drop", e => {
+    e.preventDefault();
+    dz.classList.remove("drag-over");
+    const f = e.dataTransfer.files[0];
+    if (f) {
+      selectedFile = f;
+      document.getElementById("dropText").textContent = `✅ ${f.name} selected`;
+      dz.classList.add("has-file");
+    }
+  });
+
+  async function startIngest() {
+    const btn = document.getElementById("ingestBtn");
+    btn.disabled = true;
+
+    showProgress("Starting ingest...", 0, 100);
+
+    try {
+      let resp;
+      if (selectedFile) {
+        const form = new FormData();
+        form.append("file", selectedFile);
+        resp = await fetch(`${API}/ingest/upload`, { method: "POST", body: form });
+      } else {
+        const csvPath = document.getElementById("csvPath").value.trim() || "data/jira_tickets.csv";
+        resp = await fetch(`${API}/ingest`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ csv_path: csvPath })
+        });
+      }
+
+      const data = await resp.json();
+      if (!resp.ok) {
+        showProgressError(data.error || "Failed to start ingest");
+        btn.disabled = false;
+        return;
+      }
+
+      pollIngestStatus();
+
+    } catch (err) {
+      showProgressError("Cannot connect to server: " + err.message);
+      btn.disabled = false;
+    }
+  }
+
+  function pollIngestStatus() {
+    clearInterval(ingestPollTimer);
+    ingestPollTimer = setInterval(async () => {
+      try {
+        const r = await fetch(`${API}/ingest/status`);
+        const d = await r.json();
+        const pct = d.total > 0 ? Math.round((d.progress / d.total) * 100) : 0;
+        showProgress(d.message, pct, 100);
+
+        if (!d.running) {
+          clearInterval(ingestPollTimer);
+          document.getElementById("ingestBtn").disabled = false;
+          if (d.error) {
+            showProgressError(d.error);
+          } else {
+            document.getElementById("progressMsg").className = "progress-msg progress-done";
+            document.getElementById("progressMsg").textContent = d.message;
+            checkServer(); // refresh server pill
+          }
+        }
+      } catch {
+        // swallow
+      }
+    }, 1000);
+  }
+
+  function showProgress(msg, val, max) {
+    const sec  = document.getElementById("progressSection");
+    const fill = document.getElementById("progressFill");
+    const pct  = document.getElementById("progressPct");
+    const lbl  = document.getElementById("progressMsg");
+    sec.style.display = "block";
+    const p = max > 0 ? Math.min(100, Math.round((val/max)*100)) : 0;
+    fill.style.width = p + "%";
+    pct.textContent  = p + "%";
+    lbl.className    = "progress-msg";
+    lbl.textContent  = msg;
+  }
+
+  function showProgressError(msg) {
+    const lbl = document.getElementById("progressMsg");
+    lbl.className = "progress-msg progress-err";
+    lbl.textContent = "❌ " + msg;
+    document.getElementById("progressFill").style.width = "0%";
+    document.getElementById("progressPct").textContent  = "0%";
+  }
+
+  // ───────────────────────────────────────
+  // Utility
+  // ───────────────────────────────────────
+  function esc(s) {
+    return String(s ?? "")
+      .replace(/&/g,"&amp;").replace(/</g,"&lt;")
+      .replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+  }
+</script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+# Optional dependencies for the reference Copilot SDK backend service
+# Install with: pip install -r requirements-sdk.txt
+
+flask>=3.0
+python-dotenv>=1.0
+github-copilot-sdk
