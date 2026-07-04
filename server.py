@@ -96,6 +96,7 @@ COPILOT_EXTENSION_TOKEN = os.getenv("COPILOT_EXTENSION_TOKEN", "").strip()
 COPILOT_SDK_SERVICE_URL = os.getenv("COPILOT_SDK_SERVICE_URL", "").strip()
 MODEL_HTTP_TIMEOUT = int(os.getenv("MODEL_HTTP_TIMEOUT", "120"))
 CHAT_HISTORY_LIMIT = int(os.getenv("CHAT_HISTORY_LIMIT", "20"))
+CHAT_FORCE_JIRA_DEFAULT = os.getenv("CHAT_FORCE_JIRA_DEFAULT", "false").strip().lower() in ("1", "true", "yes")
 
 JIRA_TRIGGER_RE = re.compile(
     r"(error|failure|exception|stack\s*trace|timeout|crash|not\s+working|"
@@ -209,11 +210,38 @@ def _copilot_sdk_service_chat(session_id, user_query):
     )
 
 
+def _flatten_messages_for_sdk(messages, fallback_user_query=""):
+    """
+    Copilot SDK reference service accepts a single message string. Flatten the
+    OpenAI-style messages so system/Jira context is preserved for SDK backends.
+    """
+    if not messages:
+        return fallback_user_query or ""
+
+    role_map = {
+        "system": "SYSTEM",
+        "user": "USER",
+        "assistant": "ASSISTANT",
+        "tool": "TOOL",
+    }
+    parts = []
+    for m in messages:
+        role = role_map.get(str(m.get("role", "user")).lower(), "USER")
+        content = str(m.get("content", "")).strip()
+        if not content:
+            continue
+        parts.append(f"[{role}]\n{content}")
+
+    flattened = "\n\n".join(parts).strip()
+    return flattened or (fallback_user_query or "")
+
+
 def _dispatch_chat_request(messages, stream=False, session_id=None, user_query=None):
     backend = MODEL_BACKEND if MODEL_BACKEND else "copilot-extension"
 
     if backend == "copilot-sdk-service":
-        return _copilot_sdk_service_chat(session_id, user_query), "copilot-sdk-service"
+        sdk_prompt = _flatten_messages_for_sdk(messages, fallback_user_query=user_query)
+        return _copilot_sdk_service_chat(session_id, sdk_prompt), "copilot-sdk-service"
 
     if backend == "copilot-extension":
         return _copilot_extension_chat(messages, stream=stream), "copilot-extension"
@@ -1142,7 +1170,7 @@ def chat():
     data = request.json or {}
     user_query = str(data.get("message", "")).strip()
     session_id = str(data.get("session_id") or uuid.uuid4())
-    force_jira = bool(data.get("force_jira", False))
+    force_jira = bool(data.get("force_jira", False)) or CHAT_FORCE_JIRA_DEFAULT
 
     if not user_query:
         return jsonify({"error": "message is required"}), 400
@@ -1197,7 +1225,7 @@ def chat_stream():
     data = request.json or {}
     user_query = str(data.get("message", "")).strip()
     session_id = str(data.get("session_id") or uuid.uuid4())
-    force_jira = bool(data.get("force_jira", False))
+    force_jira = bool(data.get("force_jira", False)) or CHAT_FORCE_JIRA_DEFAULT
 
     if not user_query:
         return jsonify({"error": "message is required"}), 400
